@@ -78,8 +78,9 @@ def startApp(application: Application, primaryInstance: PrimaryInstance, isSilen
     application.setQuitOnLastWindowClosed(False)
 
     if sys.platform == "win32":
-        from app.platform.windows import setAnimationFrameRate
-        setAnimationFrameRate(application.primaryScreen().refreshRate())
+        from app.platform.windows import BeatAligner
+        beatAligner = BeatAligner(application.primaryScreen().refreshRate(), True)
+        application.aboutToQuit.connect(beatAligner.close)
 
     if sys.platform == "darwin":
         from app.view.shell.dock import setDockIconVisible
