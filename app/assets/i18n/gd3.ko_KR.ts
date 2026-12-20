@@ -4839,6 +4839,16 @@ cURL 명령이 여러 개면 첫 번째만 써요
       <source>选择导出路径</source>
       <translation>내보내기 경로 선택</translation>
     </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="360"/>
+      <source>动画节拍对齐</source>
+      <translation>애니메이션 템포 정렬</translation>
+    </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="361"/>
+      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
+      <translation>템포 정렬기는 UI 애니메이션을 Windows의 컴포지션 주기에 맞춰 일부 디스플레이에서 화면 찢어짐을 줄이려고 시도합니다. 주사율이나 시스템 설정은 변경하지 않으며, 애니메이션이 끊기거나 느려지면 끄세요.</translation>
+    </message>
   </context>
   <context>
     <name>Shutdown</name>

@@ -3042,7 +3042,7 @@ http://example.com/{mp4,mkv}/video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../../Ghost-Downloader-3.py" line="151"/>
+        <location filename="../../../Ghost-Downloader-3.py" line="153"/>
         <source>浏览器扩展已更新</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3568,7 +3568,7 @@ http://example.com/{mp4,mkv}/video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../config/cfg.py" line="356"/>
+        <location filename="../../config/cfg.py" line="357"/>
         <source>百度网盘客户端</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4012,13 +4012,13 @@ http://example.com/{mp4,mkv}/video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="400"/>
+        <location filename="../../view/pages/setting_page.py" line="405"/>
         <source>应用</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="471"/>
-        <location filename="../../view/pages/setting_page.py" line="485"/>
+        <location filename="../../view/pages/setting_page.py" line="476"/>
+        <location filename="../../view/pages/setting_page.py" line="490"/>
         <source>关于</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4084,7 +4084,7 @@ http://example.com/{mp4,mkv}/video</source>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="235"/>
-        <location filename="../../view/pages/setting_page.py" line="595"/>
+        <location filename="../../view/pages/setting_page.py" line="600"/>
         <source>接收来自浏览器的下载信息，请安装浏览器扩展后使用</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4130,13 +4130,13 @@ http://example.com/{mp4,mkv}/video</source>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="354"/>
-        <location filename="../../view/pages/setting_page.py" line="361"/>
+        <location filename="../../view/pages/setting_page.py" line="366"/>
         <source>窗口背景透明材质</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="355"/>
-        <location filename="../../view/pages/setting_page.py" line="362"/>
+        <location filename="../../view/pages/setting_page.py" line="367"/>
         <source>设置窗口背景透明效果和透明材质</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4257,7 +4257,7 @@ http://example.com/{mp4,mkv}/video</source>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="314"/>
-        <location filename="../../view/pages/setting_page.py" line="613"/>
+        <location filename="../../view/pages/setting_page.py" line="618"/>
         <source>兼容 Aria2 JSON-RPC 协议，可接收外部工具发送的下载链接</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4392,361 +4392,371 @@ http://example.com/{mp4,mkv}/video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="368"/>
-        <source>在 Dock 栏中显示程序</source>
+        <location filename="../../view/pages/setting_page.py" line="359"/>
+        <source>动画节拍对齐</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="369"/>
-        <source>关闭后可通过菜单栏图标继续使用程序</source>
+        <location filename="../../view/pages/setting_page.py" line="360"/>
+        <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="373"/>
-        <source>在 Dock 图标上显示实时速度</source>
+        <source>在 Dock 栏中显示程序</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../view/pages/setting_page.py" line="374"/>
+        <source>关闭后可通过菜单栏图标继续使用程序</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../view/pages/setting_page.py" line="378"/>
+        <source>在 Dock 图标上显示实时速度</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../view/pages/setting_page.py" line="379"/>
         <source>下载时在程序坞图标上叠加当前速度</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="381"/>
+        <location filename="../../view/pages/setting_page.py" line="386"/>
         <source>在菜单栏显示实时速度</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="382"/>
+        <location filename="../../view/pages/setting_page.py" line="387"/>
         <source>下载时在菜单栏图标旁显示当前速度</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="387"/>
+        <location filename="../../view/pages/setting_page.py" line="392"/>
         <source>显示系统托盘图标</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="388"/>
+        <location filename="../../view/pages/setting_page.py" line="393"/>
         <source>关闭后可重新启动程序再次打开主窗口</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="392"/>
+        <location filename="../../view/pages/setting_page.py" line="397"/>
         <source>语言</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="393"/>
+        <location filename="../../view/pages/setting_page.py" line="398"/>
         <source>设置界面的首选语言</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="394"/>
+        <location filename="../../view/pages/setting_page.py" line="399"/>
         <source>使用系统设置</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="409"/>
+        <location filename="../../view/pages/setting_page.py" line="414"/>
         <source>切换到用户模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="410"/>
-        <location filename="../../view/pages/setting_page.py" line="416"/>
+        <location filename="../../view/pages/setting_page.py" line="415"/>
+        <location filename="../../view/pages/setting_page.py" line="421"/>
         <source>数据存储模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="411"/>
+        <location filename="../../view/pages/setting_page.py" line="416"/>
         <source>当前为 Portable 模式，数据保存在程序旁: {0}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="415"/>
+        <location filename="../../view/pages/setting_page.py" line="420"/>
         <source>切换到 Portable 模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="417"/>
+        <location filename="../../view/pages/setting_page.py" line="422"/>
         <source>当前为用户模式，数据保存在: {0}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="428"/>
+        <location filename="../../view/pages/setting_page.py" line="433"/>
         <source>命令行工具</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="429"/>
+        <location filename="../../view/pages/setting_page.py" line="434"/>
         <source>安装后可在终端中使用 ghd 命令添加和管理任务</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="447"/>
+        <location filename="../../view/pages/setting_page.py" line="452"/>
         <source>下载完成提示音</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="448"/>
+        <location filename="../../view/pages/setting_page.py" line="453"/>
         <source>下载完成时播放提示音，关闭通知方式时同样生效</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="490"/>
+        <location filename="../../view/pages/setting_page.py" line="495"/>
         <source>在应用程序启动时检查更新</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="491"/>
+        <location filename="../../view/pages/setting_page.py" line="496"/>
         <source>新版本将更稳定，并具有更多功能</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="437"/>
+        <location filename="../../view/pages/setting_page.py" line="442"/>
         <source>关闭主窗口时</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="438"/>
+        <location filename="../../view/pages/setting_page.py" line="443"/>
         <source>设置关闭主窗口后程序继续在后台运行还是退出</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="439"/>
+        <location filename="../../view/pages/setting_page.py" line="444"/>
         <source>关闭时询问</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="439"/>
+        <location filename="../../view/pages/setting_page.py" line="444"/>
         <source>继续在后台运行</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="439"/>
+        <location filename="../../view/pages/setting_page.py" line="444"/>
         <source>退出程序</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="475"/>
+        <location filename="../../view/pages/setting_page.py" line="480"/>
         <source>通过提供反馈来帮助我们改进 Ghost Downloader，也可查看日志排查问题</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="481"/>
+        <location filename="../../view/pages/setting_page.py" line="486"/>
         <source>查看详情</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="481"/>
+        <location filename="../../view/pages/setting_page.py" line="486"/>
         <source>功能包</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="482"/>
+        <location filename="../../view/pages/setting_page.py" line="487"/>
         <source>管理已安装的功能包</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="617"/>
+        <location filename="../../view/pages/setting_page.py" line="622"/>
         <source>正在端口 {} 上监听</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="444"/>
+        <location filename="../../view/pages/setting_page.py" line="449"/>
         <source>系统通知</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="421"/>
+        <location filename="../../view/pages/setting_page.py" line="426"/>
         <source>新建任务的下载进度</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="422"/>
+        <location filename="../../view/pages/setting_page.py" line="427"/>
         <source>选择新建任务下载进度的显示方式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="423"/>
+        <location filename="../../view/pages/setting_page.py" line="428"/>
         <source>不显示</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="423"/>
+        <location filename="../../view/pages/setting_page.py" line="428"/>
         <source>通过弹窗显示</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="423"/>
+        <location filename="../../view/pages/setting_page.py" line="428"/>
         <source>显示于任务栏</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="442"/>
+        <location filename="../../view/pages/setting_page.py" line="447"/>
         <source>通知方式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="443"/>
+        <location filename="../../view/pages/setting_page.py" line="448"/>
         <source>下载完成、磁盘空间不足等提示的显示方式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="444"/>
+        <location filename="../../view/pages/setting_page.py" line="449"/>
         <source>弹窗</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="445"/>
+        <location filename="../../view/pages/setting_page.py" line="450"/>
         <source>关闭</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="454"/>
+        <location filename="../../view/pages/setting_page.py" line="459"/>
         <source>复制链接后先询问</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="455"/>
+        <location filename="../../view/pages/setting_page.py" line="460"/>
         <source>主窗口关闭或最小化时，开启则先弹出窗口询问是否下载，关闭则直接打开主窗口。</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="603"/>
+        <location filename="../../view/pages/setting_page.py" line="608"/>
         <source>已连接 (桌面端自管理)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="605"/>
+        <location filename="../../view/pages/setting_page.py" line="610"/>
         <source>已连接 (商店安装)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="607"/>
+        <location filename="../../view/pages/setting_page.py" line="612"/>
         <source>已连接 v{}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="607"/>
+        <location filename="../../view/pages/setting_page.py" line="612"/>
         <source>已连接</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="647"/>
+        <location filename="../../view/pages/setting_page.py" line="652"/>
         <source>卸载</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="647"/>
+        <location filename="../../view/pages/setting_page.py" line="652"/>
         <source>安装</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="659"/>
+        <location filename="../../view/pages/setting_page.py" line="664"/>
         <source>已卸载命令行工具</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="662"/>
+        <location filename="../../view/pages/setting_page.py" line="667"/>
         <source>新打开的终端即可使用 ghd</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="664"/>
+        <location filename="../../view/pages/setting_page.py" line="669"/>
         <source>新打开的终端即可使用 ghd；若提示找不到命令，请将 ~/.local/bin 添加到 PATH</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="665"/>
+        <location filename="../../view/pages/setting_page.py" line="670"/>
         <source>已安装命令行工具</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="671"/>
+        <location filename="../../view/pages/setting_page.py" line="676"/>
         <source>卸载命令行工具失败</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="671"/>
+        <location filename="../../view/pages/setting_page.py" line="676"/>
         <source>安装命令行工具失败</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="679"/>
+        <location filename="../../view/pages/setting_page.py" line="684"/>
         <source>用户模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="679"/>
+        <location filename="../../view/pages/setting_page.py" line="684"/>
         <source>Portable 模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="681"/>
+        <location filename="../../view/pages/setting_page.py" line="686"/>
         <source>切换数据存储模式</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="682"/>
+        <location filename="../../view/pages/setting_page.py" line="687"/>
         <source>确定要切换到{0}吗？
 
 数据将被复制到新位置，程序随后退出。请手动重新打开。</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="702"/>
+        <location filename="../../view/pages/setting_page.py" line="707"/>
         <source>正在检查更新...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="714"/>
+        <location filename="../../view/pages/setting_page.py" line="719"/>
         <source>当前已是最新版本</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="711"/>
+        <location filename="../../view/pages/setting_page.py" line="716"/>
         <source>检查更新失败</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="711"/>
+        <location filename="../../view/pages/setting_page.py" line="716"/>
         <source>无法获取最新版本信息</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="727"/>
+        <location filename="../../view/pages/setting_page.py" line="732"/>
         <source>搜索设置</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="402"/>
+        <location filename="../../view/pages/setting_page.py" line="407"/>
         <source>开机启动</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="403"/>
+        <location filename="../../view/pages/setting_page.py" line="408"/>
         <source>在系统启动时静默运行 Ghost Downloader</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="496"/>
+        <location filename="../../view/pages/setting_page.py" line="501"/>
         <source>打开作者的个人空间</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="497"/>
+        <location filename="../../view/pages/setting_page.py" line="502"/>
         <source>了解作者</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="497"/>
+        <location filename="../../view/pages/setting_page.py" line="502"/>
         <source>发现更多 {} 的作品</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="473"/>
-        <location filename="../../view/pages/setting_page.py" line="474"/>
+        <location filename="../../view/pages/setting_page.py" line="478"/>
+        <location filename="../../view/pages/setting_page.py" line="479"/>
         <source>提供反馈</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4756,63 +4766,63 @@ http://example.com/{mp4,mkv}/video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="477"/>
+        <location filename="../../view/pages/setting_page.py" line="482"/>
         <source>查看日志</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="485"/>
-        <location filename="../../view/pages/setting_page.py" line="702"/>
+        <location filename="../../view/pages/setting_page.py" line="490"/>
+        <location filename="../../view/pages/setting_page.py" line="707"/>
         <source>检查更新</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="559"/>
+        <location filename="../../view/pages/setting_page.py" line="564"/>
         <source>已配置</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="559"/>
+        <location filename="../../view/pages/setting_page.py" line="564"/>
         <source>重启软件后生效</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="567"/>
+        <location filename="../../view/pages/setting_page.py" line="572"/>
         <source>已复制配对令牌</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="573"/>
+        <location filename="../../view/pages/setting_page.py" line="578"/>
         <source>已重新生成配对令牌</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="573"/>
+        <location filename="../../view/pages/setting_page.py" line="578"/>
         <source>新令牌已复制到剪贴板</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="588"/>
+        <location filename="../../view/pages/setting_page.py" line="593"/>
         <source>解包失败</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="599"/>
+        <location filename="../../view/pages/setting_page.py" line="604"/>
         <source>未连接</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="603"/>
+        <location filename="../../view/pages/setting_page.py" line="608"/>
         <source>已连接 v{} (桌面端自管理)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="605"/>
+        <location filename="../../view/pages/setting_page.py" line="610"/>
         <source>已连接 v{} (商店安装)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../view/pages/setting_page.py" line="624"/>
+        <location filename="../../view/pages/setting_page.py" line="629"/>
         <source>选择导出路径</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4820,7 +4830,7 @@ http://example.com/{mp4,mkv}/video</source>
 <context>
     <name>Shutdown</name>
     <message>
-        <location filename="../../../Ghost-Downloader-3.py" line="301"/>
+        <location filename="../../../Ghost-Downloader-3.py" line="303"/>
         <source>正在保存任务进度</source>
         <translation type="unfinished"></translation>
     </message>

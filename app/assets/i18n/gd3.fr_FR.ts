@@ -4843,6 +4843,16 @@ Les données seront copiées vers le nouvel emplacement, puis l'application se f
       <source>选择导出路径</source>
       <translation>Sélectionner le chemin d'exportation</translation>
     </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="360"/>
+      <source>动画节拍对齐</source>
+      <translation>Alignement du rythme des animations</translation>
+    </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="361"/>
+      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
+      <translation>L'aligneur de rythme tente d'accorder les animations de l'interface sur la cadence de composition de Windows afin de réduire les déchirures d'image sur certains écrans. Il ne modifie ni la fréquence de rafraîchissement ni les paramètres système ; désactivez-le si les animations saccadent ou ralentissent.</translation>
+    </message>
   </context>
   <context>
     <name>Shutdown</name>

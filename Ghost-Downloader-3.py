@@ -79,7 +79,8 @@ def startApp(application: Application, primaryInstance: PrimaryInstance, isSilen
 
     if sys.platform == "win32":
         from app.platform.windows import BeatAligner
-        beatAligner = BeatAligner(application.primaryScreen().refreshRate(), True)
+        beatAligner = BeatAligner(application.primaryScreen().refreshRate(), cfg.isBeatAlignerEnabled.value)
+        cfg.isBeatAlignerEnabled.valueChanged.connect(beatAligner.setEnabled)
         application.aboutToQuit.connect(beatAligner.close)
 
     if sys.platform == "darwin":

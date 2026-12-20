@@ -4837,6 +4837,16 @@ Data will be copied to new location and the program will then exit. Por favor ma
       <source>选择导出路径</source>
       <translation>Seleccionar Export Ruta</translation>
     </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="360"/>
+      <source>动画节拍对齐</source>
+      <translation>Alineación del ritmo de las animaciones</translation>
+    </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="361"/>
+      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
+      <translation>El alineador de ritmo intenta ajustar las animaciones de la interfaz a la cadencia de composición de Windows para reducir el desgarro de imagen en algunas pantallas. No cambia la frecuencia de actualización ni la configuración del sistema; desactívalo si las animaciones se entrecortan o ralentizan.</translation>
+    </message>
   </context>
   <context>
     <name>Shutdown</name>

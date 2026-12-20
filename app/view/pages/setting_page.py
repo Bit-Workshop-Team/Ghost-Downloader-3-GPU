@@ -355,6 +355,11 @@ class SettingPage(QWidget):
                                     self.tr("设置窗口背景透明效果和透明材质"),
                                     texts=["Acrylic", "Mica", "MicaAlt", "Aero", "None"]),
             )
+            personalCards.append(
+                SwitchSettingCard(FluentIcon.SYNC, self.tr("动画节拍对齐"),
+                                  self.tr("节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭"),
+                                  cfg.isBeatAlignerEnabled),
+            )
         elif sys.platform == "darwin":
             personalCards.append(
                 ComboBoxSettingCard(cfg.backgroundEffect, FluentIcon.TRANSPARENT,

@@ -4844,6 +4844,16 @@ Data akan disalin ke lokasi baru dan aplikasi akan keluar. Harap luncurkan ulang
       <source>选择导出路径</source>
       <translation>Pilih Path Ekspor</translation>
     </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="360"/>
+      <source>动画节拍对齐</source>
+      <translation>Penyelarasan irama animasi</translation>
+    </message>
+    <message>
+      <location filename="../../view/pages/setting_page.py" line="361"/>
+      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
+      <translation>Penyelaras irama mencoba menyelaraskan animasi antarmuka dengan irama komposisi Windows untuk mengurangi robekan layar pada sebagian monitor. Ini tidak mengubah laju penyegaran atau pengaturan sistem; nonaktifkan jika animasi tersendat atau melambat.</translation>
+    </message>
   </context>
   <context>
     <name>Shutdown</name>
