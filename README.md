@@ -74,6 +74,21 @@
 
 </div>
 
+<!-- FORK NOTICE -->
+## About This Fork
+
+This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) and is not the official upstream repository. While following upstream development, this fork maintains a small set of improvements for the Windows desktop experience.
+
+### Fixes included
+
+- **Windows UI animation cadence drift and screen tearing**: Qt advances property animations on a default timer interval of 16 ms, nominally about 62.5 updates per second, with an average of about 15.98 ms or 62.6 updates per second measured locally. A 60 Hz display refreshes once every 16.67 ms. Because the two rates are not identical, their phases gradually drift apart, which can cause mistimed animation frames or screen tearing on affected displays. This fork adds a Windows-only beat aligner that waits for DWM to complete a composition cycle before each Qt property-animation tick advances, keeping animation updates closer to the actual composition cadence and reducing premature updates and phase drift.
+
+  Enable or disable it under Settings -> Personalization using the "Animation Beat Alignment" switch. It is enabled by default and takes effect immediately. It only adjusts this app's Qt property-animation pacing. It does not change the display refresh rate or system settings, is not a driver-level synchronization mechanism, and cannot guarantee elimination of tearing on every display, driver, or multi-monitor setup. If `DwmFlush` returns an error or stops producing an actual wait, the beat aligner automatically falls back to the original refresh-rate-based interval.
+
+### Upstream synchronization
+
+This fork will keep tracking upstream `main`, periodically merging upstream fixes, features, and translations while preserving fork-specific changes. Synchronization may lag behind upstream. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
+
 <!-- FEATURES -->
 ## Features
 
