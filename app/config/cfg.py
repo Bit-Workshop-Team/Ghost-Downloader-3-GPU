@@ -301,7 +301,6 @@ class Config(QConfig):
             OptionsValidator(["Acrylic", "None"]),
         )
     dpiScale = RangeConfigItem("Personalization", "DpiScale", 0, RangeValidator(0, 5), restart=True)
-    isBeatAlignerEnabled = ConfigItem("Personalization", "BeatAlignerEnabled", True, BoolValidator())
     if sys.platform == "darwin":
         shouldShowDockIcon = ConfigItem("Personalization", "ShowDockIcon", True, BoolValidator())
         shouldShowDockSpeed = ConfigItem("Personalization", "ShowDockSpeed", True, BoolValidator())
@@ -367,7 +366,11 @@ class Config(QConfig):
             super().set(self.lastOutputFolder, "", save=save)
 
 
-cfg = Config()
+class WindowsConfig(Config):
+    isBeatAlignerEnabled = ConfigItem("Personalization", "BeatAlignerEnabled", True, BoolValidator())
+
+
+cfg = WindowsConfig() if sys.platform == "win32" else Config()
 
 
 def currentOutputFolder() -> Path:

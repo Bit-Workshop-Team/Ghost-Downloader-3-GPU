@@ -203,9 +203,11 @@ def blockedFolder(downloadFolder):
 
 @pytest.fixture
 def config(downloadFolder):
-    for item in vars(type(cfg)).values():
-        if isinstance(item, ConfigItem):
-            item.value = item.defaultValue
+    # WindowsConfig 继承 Config 的配置项，重置时需覆盖整个继承链
+    for cls in type(cfg).__mro__:
+        for item in vars(cls).values():
+            if isinstance(item, ConfigItem):
+                item.value = item.defaultValue
     shutil.rmtree(APP_DATA_DIR, ignore_errors=True)
     configFile = APP_DATA_DIR / "UserConfig.json"
     configFile.parent.mkdir(parents=True)

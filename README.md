@@ -87,7 +87,11 @@ This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloa
 
 ### Upstream synchronization
 
-This fork will keep tracking upstream `main`, periodically merging upstream fixes, features, and translations while preserving fork-specific changes. Synchronization may lag behind upstream. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
+This fork keeps tracking upstream fixes, features, and translations while preserving fork-specific changes. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
+
+### Automated synchronization and releases
+
+A GitHub Actions workflow checks upstream's latest stable release every day at 03:17 China Standard Time (UTC+8). If that version has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests. It then builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
 
 <!-- FEATURES -->
 ## Features

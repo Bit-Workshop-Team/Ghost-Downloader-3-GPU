@@ -1,0 +1,360 @@
+name: Sync Upstream Release
+
+on:
+  schedule:
+    # 北京时间每天 03:17；GitHub Actions 的 cron 使用 UTC
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPOSITORY: XiaoYouChR/Ghost-Downloader-3
+
+jobs:
+  sync:
+    name: Check and sync upstream
+    runs-on: ubuntu-24.04
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.sync.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      merged: ${{ steps.sync.outputs.merged }}
+    steps:
+      - name: Require fork sync token
+        env:
+          FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          if [ -z "$FORK_SYNC_TOKEN" ]; then
+            echo "::error::缺少仓库机密 FORK_SYNC_TOKEN。请创建可写入本仓库 Contents 与 Workflows 的令牌。"
+            exit 1
+          fi
+
+      - name: Checkout fork main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.FORK_SYNC_TOKEN }}
+          persist-credentials: true
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Detect new upstream release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh api "repos/${UPSTREAM_REPOSITORY}/releases/latest" --jq .tag_name)
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::上游最新发行版标签不是稳定的 vX.Y.Z 格式: ${TAG}"
+            exit 1
+          fi
+          STATE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq 'if .draft then "draft" else "published" end' 2>/dev/null || true)
+          if [ "$STATE" = "published" ]; then
+            SHOULD_RELEASE=false
+            echo "${TAG} 已在本 fork 发布，跳过同步与构建。"
+          else
+            SHOULD_RELEASE=true
+            echo "检测到待处理的上游发行版 ${TAG}，fork 发布状态: ${STATE:-missing}。"
+          fi
+          {
+            echo "tag=${TAG}"
+            echo "should_release=${SHOULD_RELEASE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configure git identity
+        if: steps.check.outputs.should_release == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Install Linux Qt libraries
+        if: steps.check.outputs.should_release == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1-mesa-dev libzstd1
+
+      - name: Merge upstream release
+        id: merge
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          UPSTREAM_TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          uv python install 3.13
+          uv sync --locked
+          uv run --no-sync python scripts/fork_sync.py merge --tag "$UPSTREAM_TAG"
+
+      - name: Rebuild translations and Qt resources
+        if: steps.merge.outputs.merged == 'true'
+        run: |
+          set -euo pipefail
+          uv sync --locked
+          uv run --no-sync python scripts/sync_i18n_res.py
+
+      - name: Commit synchronized merge
+        id: sync
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          UPSTREAM_TAG: ${{ steps.check.outputs.tag }}
+        run: uv run --no-sync python scripts/fork_sync.py finalize --tag "$UPSTREAM_TAG"
+
+      - name: Test synchronized main
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: uv run --no-sync pytest
+
+      - name: Push synchronized main
+        if: steps.check.outputs.should_release == 'true' && steps.sync.outputs.merged == 'true'
+        run: git push origin HEAD:main
+
+      - name: Report automation failure
+        if: failure() && steps.check.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          TITLE="自动同步上游发行版 ${TAG} 失败"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title --jq '.[].title' | grep -Fxq "$TITLE"; then
+            echo "已有相同标题的未关闭 issue。"
+            exit 0
+          fi
+          BODY=$(printf '每日自动同步上游发行版 %s 失败。\n\n- 运行日志：%s/%s/actions/runs/%s\n- 若为代码冲突，main 保持同步前的状态；若为测试或构建失败，请根据日志修复后手动重新运行工作流。\n' "$TAG" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+
+  build-windows:
+    name: Build Windows (${{ matrix.architecture }})
+    needs: sync
+    if: needs.sync.outputs.should_release == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x86_64
+            runner: windows-2022
+            msvc_arch: x64
+            hdiff_arch: windows64
+            installer_arch: x64compatible and not arm64
+          - architecture: arm64
+            runner: windows-11-arm
+            msvc_arch: ARM64
+            hdiff_arch: windows_arm64
+            installer_arch: arm64
+    env:
+      VERSION: ${{ needs.sync.outputs.version }}
+    steps:
+      - name: Checkout synchronized main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Install dependencies
+        run: |
+          uv python install 3.13
+          uv sync ${{ matrix.architecture == 'arm64' && '--no-install-package libtorrent' || '' }}
+
+      - name: Read libtorrent version
+        if: matrix.architecture == 'arm64'
+        id: libtorrent
+        shell: pwsh
+        run: |
+          $version = uv run --no-sync python -c "import tomllib; print(next(p['version'] for p in tomllib.load(open('uv.lock', 'rb'))['package'] if p['name'] == 'libtorrent'))"
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+          echo "python=$((Get-Content .python-version).Trim())" >> $env:GITHUB_OUTPUT
+
+      - name: Install libtorrent wheel
+        if: matrix.architecture == 'arm64'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: XiaoYouChR/libtorrent-python-win-arm64
+          PREFIX: v${{ steps.libtorrent.outputs.version }}-py${{ steps.libtorrent.outputs.python }}-
+        run: |
+          $tag = gh release list -R $env:REPO --limit 1000 --json tagName --jq '.[].tagName' | Where-Object { $_.StartsWith($env:PREFIX) } | Sort-Object { [int]$_.Substring($env:PREFIX.Length) } | Select-Object -Last 1
+          if (-not $tag) {
+            throw "No $env:PREFIX* wheel in $env:REPO"
+          }
+          gh release download $tag -R $env:REPO -p "*.whl" -D libtorrent-wheel
+          $wheel = Get-ChildItem libtorrent-wheel/*.whl
+          gh release verify-asset $tag $wheel.FullName -R $env:REPO
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv pip install $wheel.FullName
+
+      - name: Install VC++ runtime
+        if: matrix.architecture == 'arm64'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://aka.ms/vc14/vc_redist.arm64.exe" -OutFile vc_redist.arm64.exe
+          Start-Process vc_redist.arm64.exe -ArgumentList "/install", "/quiet", "/norestart" -Wait
+
+      - name: Build with Nuitka
+        run: |
+          (Get-Content scripts/Ghost-Downloader-3.iss) -replace 'APPLICATION_VERSION', '${{ env.VERSION }}' -replace 'APPLICATION_ARCHITECTURES', '${{ matrix.installer_arch }}' | Set-Content scripts/Ghost-Downloader-3.iss
+          uv run --no-sync scripts/deploy.py
+
+      - name: Build updater
+        shell: pwsh
+        run: |
+          cmake -B build-updater -A ${{ matrix.msvc_arch }} tools/updater
+          cmake --build build-updater --config Release
+          Copy-Item build-updater/Release/updater.exe dist/Ghost-Downloader-3.dist/
+
+      - name: Build ghd
+        shell: pwsh
+        run: |
+          cmake -B build-ghd -A ${{ matrix.msvc_arch }} tools/ghd
+          cmake --build build-ghd --config Release
+          New-Item -ItemType Directory -Force dist/Ghost-Downloader-3.dist/bin
+          Copy-Item build-ghd/Release/ghd.exe dist/Ghost-Downloader-3.dist/bin/
+
+      - name: Download HDiffPatch
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/sisong/HDiffPatch/releases/download/v5.1.3/hdiffpatch_v5.1.3_bin_${{ matrix.hdiff_arch }}.zip" -OutFile hdiffpatch.zip
+          Expand-Archive hdiffpatch.zip -DestinationPath hdiffpatch
+          Copy-Item hdiffpatch/${{ matrix.hdiff_arch }}/hpatchz.exe dist/Ghost-Downloader-3.dist/
+
+      - name: Download Inno Setup Translation Files
+        run: uv run --no-sync python scripts/fetch_installer_languages.py
+
+      - name: Build Installer
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.8
+        with:
+          path: scripts/Ghost-Downloader-3.iss
+
+      - name: Package release files
+        shell: pwsh
+        run: |
+          Push-Location dist/Ghost-Downloader-3.dist
+          7z a -tzip -mx=9 -m0=LZMA "$env:GITHUB_WORKSPACE/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}.zip" *
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          mv dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: fork-release-Windows-${{ matrix.architecture }}
+          path: |
+            Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}.zip
+            dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish Windows release
+    needs: [sync, build-windows]
+    if: needs.sync.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.FORK_SYNC_TOKEN }}
+          persist-credentials: true
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Download x86_64 assets
+        uses: actions/download-artifact@v7
+        with:
+          name: fork-release-Windows-x86_64
+          path: release-assets
+
+      - name: Download arm64 assets
+        uses: actions/download-artifact@v7
+        with:
+          name: fork-release-Windows-arm64
+          path: release-assets
+
+      - name: Verify release assets
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          for arch in x86_64 arm64; do
+            test -s "release-assets/Ghost-Downloader-v${VERSION}-Windows-${arch}.zip"
+            test -s "release-assets/Ghost-Downloader-v${VERSION}-Windows-${arch}-Setup.exe"
+          done
+          ls -lh release-assets
+
+      - name: Create or update draft release
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          TAG: ${{ needs.sync.outputs.tag }}
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          TITLE="Ghost Downloader ${TAG} · Fork"
+          cat > release-notes.md <<EOF
+          **本发行版由 fork 自动同步上游 [${UPSTREAM_REPOSITORY}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}) 的正式发行版 [${TAG}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}/releases/tag/${TAG}) 后构建。**
+
+          包含本分支的 Windows 界面动画节拍对齐修复，以及上游 ${TAG} 的全部更新。完整的上游更新内容请查看上游发行说明。
+
+          - Windows x86_64 / arm64 安装包（Inno Setup）与便携压缩包
+          - 本自动构建未进行代码签名，Windows 可能显示 SmartScreen 提示
+          - 校验值见仓库 main 分支的 versions.json
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            IS_DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+            if [ "$IS_DRAFT" != "true" ]; then
+              echo "::error::${TAG} 已正式发布，拒绝覆盖。"
+              exit 1
+            fi
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --draft --target "$(git rev-parse HEAD)" --title "$TITLE" --notes-file release-notes.md
+          fi
+
+      - name: Update application update manifest
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          uv run --no-project python scripts/build_pack.py --bumped
+          uv run --no-project python scripts/fork_manifest.py --version "$VERSION" --assets release-assets
+
+      - name: Commit update manifest
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          git add versions.json dist/packs
+          if git diff --cached --quiet; then
+            echo "版本清单无变化。"
+          else
+            git commit -m "chore(release): 更新版本清单至 v${VERSION} [skip ci]"
+          fi
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          TAG: ${{ needs.sync.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
