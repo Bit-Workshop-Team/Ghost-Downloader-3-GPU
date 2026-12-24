@@ -248,7 +248,7 @@ jobs:
           7z a -tzip -mx=9 -m0=LZMA "$env:GITHUB_WORKSPACE/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}.zip" *
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          mv dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
+          mv dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe "$env:GITHUB_WORKSPACE/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe"
 
       - name: Upload release assets
         uses: actions/upload-artifact@v7
@@ -256,7 +256,7 @@ jobs:
           name: fork-release-Windows-${{ matrix.architecture }}
           path: |
             Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}.zip
-            dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
+            Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
           if-no-files-found: error
 
   publish:
@@ -297,8 +297,14 @@ jobs:
         run: |
           set -euo pipefail
           for arch in x86_64 arm64; do
-            test -s "release-assets/Ghost-Downloader-v${VERSION}-Windows-${arch}.zip"
-            test -s "release-assets/Ghost-Downloader-v${VERSION}-Windows-${arch}-Setup.exe"
+            for suffix in ".zip" "-Setup.exe"; do
+              asset="release-assets/Ghost-Downloader-v${VERSION}-Windows-${arch}${suffix}"
+              if [ ! -s "$asset" ]; then
+                echo "::error::Missing release asset: $asset"
+                ls -lR release-assets
+                exit 1
+              fi
+            done
           done
           ls -lh release-assets
 
