@@ -276,6 +276,11 @@ jobs:
           token: ${{ secrets.FORK_SYNC_TOKEN }}
           persist-credentials: true
 
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.0
 
