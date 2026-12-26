@@ -6,7 +6,7 @@ from app.platform.arch import MACHINE_ARCH
 from app.sources import Release, ReleaseAsset, Repo, fetchLatestRelease, probeDownloadUrl
 
 UPSTREAM_REPO = Repo("XiaoYouChR/Ghost-Downloader-3", mirrors={"gitcode": "XiaoYouChR/Ghost-Downloader-3"})
-FORK_REPO = Repo("foragedysetour/Ghost-Downloader-3")
+FORK_REPO = Repo("Bit-Workshop-Team/Ghost-Downloader-3")
 # 本分支只发布 Windows 构建，其他平台继续跟随上游更新
 APP_REPO = FORK_REPO if sys.platform == "win32" else UPSTREAM_REPO
 
