@@ -1,7 +1,12 @@
-/*
- * Usage:  updater <appPID> <appDir> <appExe> [patchFile [version]]
- * Exit:   0 ok · 1 patch · 2 rename · 3 timeout · 4 launch · 5 args
+﻿/*
+ * 独立更新器：等待主程序退出后，在后台完成补丁或全量更新，再替换安装目录并重启应用。
+ * 用法：updater <appPID> <appDir> <appExe> [patchFile [version]]
+ * 退出码：0 成功 · 1 补丁失败 · 2 目录替换失败 · 3 等待超时 · 4 启动失败 · 5 参数错误
  */
+
+
+// NB 这是一点注释都不写啊。
+
 
 #ifdef __linux__
     #define _GNU_SOURCE
@@ -18,6 +23,7 @@
     #include <windows.h>
     #include <shellapi.h>
     #include <shlobj.h>
+    #include <tlhelp32.h>
     #include <wchar.h>
     typedef wchar_t pchar;
     #define PFMT "%ls"
@@ -56,8 +62,10 @@ enum {
     EXIT_BAD_ARGS     = 5,
 };
 
+// 更新器在背景运行，没有界面可展示进度，日志是排查更新失败的主要依据。
 static FILE *g_log;
 #ifdef _WIN32
+// Windows 还需把日志路径交给 hpatchz 子进程，让它把输出追加到同一个文件。
 static wchar_t g_logPath[PATH_BUF];
 #else
 static char g_logPath[PATH_BUF];
@@ -65,6 +73,7 @@ static char g_logPath[PATH_BUF];
 
 static int hasDir(const pchar *dir);
 
+/* 原地截掉最后一个路径分量，得到父目录；没有分隔符时返回空串。 */
 static void toDirname(pchar *path) {
 #ifdef _WIN32
     wchar_t *sep = wcsrchr(path, L'/');
@@ -79,6 +88,10 @@ static void toDirname(pchar *path) {
 #endif
 }
 
+/*
+ * 打开追加日志。优先写应用旁已有的 GhostDownloader 数据目录（便携版）；
+ * 否则写当前用户的数据目录，避免提权后的更新器把日志写进管理员账户。
+ */
 static void openLog(const pchar *exeDir) {
     if (g_log) {
         fclose(g_log);
@@ -95,6 +108,7 @@ static void openLog(const pchar *exeDir) {
         }
     }
 
+    // 安装版的程序目录受保护，日志固定放到 %LOCALAPPDATA%\GhostDownloader。
     wchar_t dir[MAX_PATH];
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, dir)))
         return;
@@ -115,6 +129,7 @@ static void openLog(const pchar *exeDir) {
     }
 
 #ifdef __APPLE__
+    // macOS 使用系统提供的用户 Application Support 目录。
     char rawPath[PATH_BUF];
     sysdir_search_path_enumeration_state state =
         sysdir_start_search_path_enumeration(
@@ -141,6 +156,7 @@ static void openLog(const pchar *exeDir) {
     snprintf(g_logPath + dirLen, PATH_BUF - dirLen, "/updater.log");
     g_log = fopen(g_logPath, "a");
 #else
+    // Linux 遵循 XDG 规范：优先 XDG_DATA_HOME，否则使用 ~/.local/share。
     const char *base = getenv("XDG_DATA_HOME");
     char dir[PATH_BUF];
     if (base && base[0] == '/') {
@@ -168,6 +184,7 @@ static void openLog(const pchar *exeDir) {
 #endif
 }
 
+/* 逐行写时间戳并立即刷新，确保更新器被系统结束时最后一条进度也已落盘。 */
 static void logMsg(const char *fmt, ...) {
     if (!g_log) return;
 
@@ -187,12 +204,14 @@ static void logMsg(const char *fmt, ...) {
     fflush(g_log);
 }
 
+/* 搬移目录前释放日志句柄，否则打开中的 updater.log 也会锁住整个目录。 */
 static void closeLog(void) {
     if (!g_log) return;
     fclose(g_log);
     g_log = NULL;
 }
 
+/* 查询当前更新器可执行文件所在目录，各平台获取自身路径的方式不同。 */
 static void findExeDir(pchar *buf, size_t len) {
 #ifdef _WIN32
     if (!GetModuleFileNameW(NULL, buf, (DWORD)len)) {
@@ -219,6 +238,7 @@ static void findExeDir(pchar *buf, size_t len) {
 }
 
 #ifdef _WIN32
+/* 查询当前进程令牌是否已提升（管理员），用于决定是否需要弹出 UAC。 */
 static int isElevated(void) {
     HANDLE token = NULL;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
@@ -231,9 +251,10 @@ static int isElevated(void) {
     return ok;
 }
 
+/* 实际打开目录请求创建子目录权限，比只看只读属性更接近后续复制和重命名的权限需求。 */
 static int canWriteDir(const wchar_t *dir) {
     wchar_t path[PATH_BUF];
-    /* "E:" opens the current directory of drive E, not its root. */
+    /* "E:" 打开的是 E 盘当前目录而非根目录，必须追加反斜杠。 */
     wsnprintf(path, PATH_BUF, L"%ls\\", dir);
     HANDLE h = CreateFileW(path, FILE_ADD_SUBDIRECTORY,
                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -244,12 +265,14 @@ static int canWriteDir(const wchar_t *dir) {
     return 1;
 }
 
+/* 以管理员身份重新启动自身，并原样带上原参数；成功提交 UAC 后由新进程继续更新。 */
 static int restartElevated(int wargc, wchar_t **wargv) {
     wchar_t exePath[PATH_BUF];
     if (!GetModuleFileNameW(NULL, exePath, PATH_BUF))
         return -1;
     exePath[PATH_BUF - 1] = L'\0';
 
+    // 每个参数单独加引号，保留安装目录等路径中的空格。
     wchar_t params[PATH_BUF * 4];
     size_t cap = PATH_BUF * 4;
     int pos = 0;
@@ -265,6 +288,7 @@ static int restartElevated(int wargc, wchar_t **wargv) {
     wchar_t cwd[PATH_BUF];
     findExeDir(cwd, PATH_BUF);
 
+    // runas 触发 UAC；提权进程从自身所在目录启动，不继承旧的工作目录。
     SHELLEXECUTEINFOW sei = {0};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS;
@@ -280,6 +304,7 @@ static int restartElevated(int wargc, wchar_t **wargv) {
     return 0;
 }
 
+/* 等待主程序退出。进程已不存在时 OpenProcess 失败，按已退出处理，避免失效 PID 卡住更新。 */
 static int waitForProcessExit(unsigned long pid, int timeoutMs) {
     HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, pid);
     if (!h) return 0;
@@ -288,6 +313,7 @@ static int waitForProcessExit(unsigned long pid, int timeoutMs) {
     return (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) ? 0 : -1;
 }
 #else
+/* Unix 没有可等待的进程句柄，用信号 0 探测进程是否存在，并定时重试。 */
 static int waitForProcessExit(unsigned long pid, int timeoutMs) {
     if (pid == 0) return 0;
     for (int elapsed = 0; elapsed < timeoutMs; elapsed += 100) {
@@ -298,6 +324,10 @@ static int waitForProcessExit(unsigned long pid, int timeoutMs) {
 }
 #endif
 
+/*
+ * 调用发行包自带的 hpatchz，基于旧目录和补丁生成完整的 newDir。
+ * 不直接修改旧目录，补丁失败时仍可启动原版本。
+ */
 static int runHpatchz(const pchar *dir, const pchar *oldDir,
                       const pchar *patchFile, const pchar *newDir) {
 #ifdef _WIN32
@@ -311,6 +341,7 @@ static int runHpatchz(const pchar *dir, const pchar *oldDir,
     wsnprintf(cmd, PATH_BUF * 2, L"\"%ls\" -f \"%ls\" \"%ls\" \"%ls\"",
                hpatchz, oldDir, patchFile, newDir);
 
+    // 用可继承的句柄接住子进程输出，并追加到更新器日志，否则看不到补丁失败原因。
     SECURITY_ATTRIBUTES sa = { .nLength = sizeof(sa), .bInheritHandle = TRUE };
     HANDLE hLog = g_log
         ? CreateFileW(g_logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -345,6 +376,7 @@ static int runHpatchz(const pchar *dir, const pchar *oldDir,
     logMsg("running: " PFMT " -f \"" PFMT "\" \"" PFMT "\" \"" PFMT "\"",
            hpatchz, oldDir, patchFile, newDir);
 
+    // 让子进程的 stdout 和 stderr 都写入同一日志文件。
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     if (g_log) {
@@ -387,7 +419,9 @@ static int hasFile(const pchar *path) {
 }
 
 #ifdef _WIN32
+/* 静默递归删除目录，不弹确认框或错误界面，适合后台更新器使用。 */
 static void deleteDir(const wchar_t *dir) {
+    // Shell 文件操作要求 pFrom 以双 NUL 结尾，因此多留两个宽字符并全部清零。
     wchar_t buf[PATH_BUF + 2];
     memset(buf, 0, sizeof(buf));
     wcsncpy(buf, dir, PATH_BUF);
@@ -404,13 +438,16 @@ static int deletePath(const char *path, const struct stat *sb, int t, struct FTW
     return remove(path);
 }
 
+/* FTW_DEPTH 保证先删子项再删目录；FTW_PHYS 不跟随符号链接，避免删到链接指向的外部文件。 */
 static void deleteDir(const char *dir) {
     nftw(dir, deletePath, 64, FTW_DEPTH | FTW_PHYS);
 }
 #endif
 
 #ifdef _WIN32
+/* 跨卷搬移时递归复制目录；返回非零表示复制未完成或被取消，由调用方清理半成品。 */
 static int copyDir(const wchar_t *from, const wchar_t *to) {
+    // 源和目标的路径缓冲区都必须以双 NUL 结尾。
     wchar_t fromBuf[PATH_BUF + 2], toBuf[PATH_BUF + 2];
     memset(fromBuf, 0, sizeof(fromBuf));
     memset(toBuf, 0, sizeof(toBuf));
@@ -425,6 +462,7 @@ static int copyDir(const wchar_t *from, const wchar_t *to) {
     return (SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted) ? 0 : -1;
 }
 
+/* 只匹配 Inno Setup 的卸载器文件（unins*.exe/.dat/.msg），不搬运其他临时文件。 */
 static int matchUninstaller(const wchar_t *name) {
     if (_wcsnicmp(name, L"unins", 5) != 0) return 0;
     const wchar_t *dot = wcsrchr(name, L'.');
@@ -434,6 +472,10 @@ static int matchUninstaller(const wchar_t *name) {
         || _wcsicmp(dot, L".msg") == 0;
 }
 
+/*
+ * 新版发行包不含安装器生成的卸载程序，替换前从旧目录复制到新目录，
+ * 保留控制面板中的卸载入口和卸载所需的记录文件。
+ */
 static void installUninstaller(const wchar_t *appDir, const wchar_t *newDir) {
     wchar_t pattern[PATH_BUF];
     wsnprintf(pattern, PATH_BUF, L"%ls\\unins*", appDir);
@@ -451,6 +493,11 @@ static void installUninstaller(const wchar_t *appDir, const wchar_t *newDir) {
     FindClose(h);
 }
 
+/*
+ * 自更新不经过安装器，需要手动同步 Windows 卸载项的显示版本。
+ * 先规范化并比对 InstallLocation，只有确实是当前安装目录才写注册表，
+ * 避免提权后误改其他用户的安装记录或为便携版创建残留信息。
+ */
 static void setUninstallVersion(const wchar_t *appDir, const wchar_t *version) {
     static const wchar_t subkey[] =
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{C7E5C3F5-8579-4C76-BC5F-2D18D82FD9B8}_is1";
@@ -467,6 +514,7 @@ static void setUninstallVersion(const wchar_t *appDir, const wchar_t *version) {
     if (appLen == 0)
         return;
 
+    // 当前用户和本机安装都可能存在记录，逐个核对安装位置后更新。
     for (int i = 0; i < 2; i++) {
         HKEY readKey = NULL;
         if (RegOpenKeyExW(roots[i], subkey, 0, KEY_QUERY_VALUE, &readKey) != ERROR_SUCCESS)
@@ -510,6 +558,7 @@ static void setUninstallVersion(const wchar_t *appDir, const wchar_t *version) {
     }
 }
 #else
+/* 逐块复制普通文件并沿用源权限；失败时删除未写完的目标，避免留下损坏文件。 */
 static int copyFile(const char *from, const char *to, mode_t mode) {
     FILE *in = fopen(from, "rb");
     if (!in) return -1;
@@ -538,6 +587,7 @@ static int copyFile(const char *from, const char *to, mode_t mode) {
     return 0;
 }
 
+/* 递归复制目录，保留目录和文件权限，并原样重建符号链接。 */
 static int copyDir(const char *from, const char *to) {
     struct stat st;
     if (stat(from, &st) != 0) return -1;
@@ -563,6 +613,7 @@ static int copyDir(const char *from, const char *to) {
             return -1;
         }
         if (S_ISLNK(st.st_mode)) {
+            // 只复制链接本身及目标文本，不跟随链接去复制外部内容。
             char target[PATH_BUF];
             ssize_t linkLen = readlink(fromChild, target, sizeof(target) - 1);
             if (linkLen < 0 || (size_t)linkLen >= sizeof(target) - 1) {
@@ -591,14 +642,19 @@ static int copyDir(const char *from, const char *to) {
 }
 #endif
 
-/* On failure, `from` does not change and `to` does not exist. */
+/* 移动目录；失败时保证 from 保持原样且 to 不存在，调用方可以安全回退。 */
 static int moveDir(const pchar *from, const pchar *to) {
 #ifdef _WIN32
+    // 短暂的文件占用可能随旧进程收尾而释放，按指数退避重试，累计约 25 秒。
     for (int i = 0; i < 8; i++) {
-        /* For a directory on a different volume, MoveFileW returns ERROR_ACCESS_DENIED, but flags 0 returns ERROR_NOT_SAME_DEVICE. */
+        /*
+         * 跨卷目录直接移动可能只返回 ERROR_ACCESS_DENIED，掩盖真实原因；
+         * 调用时标志传 0，才能得到 ERROR_NOT_SAME_DEVICE，再由下面自行复制。
+         */
         if (MoveFileExW(from, to, 0)) return 0;
         DWORD err = GetLastError();
         if (err == ERROR_NOT_SAME_DEVICE) {
+            // 不同卷不能原子重命名，只能完整复制后删除源目录；复制失败要清掉半成品目标。
             logMsg("cross-volume, copying \"" PFMT "\" -> \"" PFMT "\"", from, to);
             if (copyDir(from, to) != 0) {
                 logMsg("copy failed");
@@ -616,6 +672,7 @@ static int moveDir(const pchar *from, const pchar *to) {
 #else
     if (rename(from, to) == 0) return 0;
     if (errno == EXDEV) {
+        // 跨文件系统同样降级为复制加删除，失败不留下不完整的 to。
         logMsg("cross-device, copying \"" PFMT "\" -> \"" PFMT "\"", from, to);
         if (copyDir(from, to) != 0) {
             logMsg("copy failed");
@@ -630,6 +687,10 @@ static int moveDir(const pchar *from, const pchar *to) {
 #endif
 }
 
+/*
+ * 计算便携版数据目录在更新后的新树中的位置。
+ * 可执行文件位于 appDir 的子目录时保留相同的相对层级，并拒绝目录外的路径，避免把数据复制到新树之外。
+ */
 static int buildNewPortableFolder(pchar *dst, size_t len,
                                  const pchar *appDir, const pchar *newDir,
                                  const pchar *exeDir) {
@@ -666,6 +727,10 @@ static int buildNewPortableFolder(pchar *dst, size_t len,
 }
 
 #ifdef __APPLE__
+/*
+ * 应用包内有些 Resources 需要在 Contents/MacOS 下保留同名符号链接。
+ * 全量更新后这些链接可能缺失，这里只给缺失项补建，避免破坏应用包结构与签名。
+ */
 static void restructureBundle(const char *appDir) {
     char macosDir[PATH_BUF], resourcesDir[PATH_BUF];
     snprintf(macosDir, sizeof(macosDir), "%s/Contents/MacOS", appDir);
@@ -691,6 +756,7 @@ static void restructureBundle(const char *appDir) {
 #endif
 
 #if defined(__APPLE__) || defined(__linux__)
+/* 使用系统提供的原子目录交换，交换失败时两个目录都留在原位。 */
 static int swapDirs(const char *a, const char *b) {
 #ifdef __APPLE__
     return renamex_np(a, b, RENAME_SWAP);
@@ -700,13 +766,17 @@ static int swapDirs(const char *a, const char *b) {
 }
 #endif
 
+/*
+ * 用 newDir 替换 appDir：先保留便携数据和卸载器，再移走旧目录、放入新目录。
+ * 任何一步失败都尽量保持或恢复旧目录，返回 0 表示新目录已就位。
+ */
 static int install(const pchar *appDir, const pchar *newDir,
                    const pchar *backupDir, const pchar *exeDir) {
     if (!hasDir(newDir))
         return -1;
 
 #ifdef _WIN32
-    /* argv / sys.executable may mix 8.3 and long names; prefix compare needs one form. */
+    /* argv 与 sys.executable 可能混用 8.3 短路径和长路径，统一后才能正确比较前缀、定位便携数据。 */
     wchar_t longApp[PATH_BUF], longExe[PATH_BUF], longNew[PATH_BUF];
     if (GetLongPathNameW(appDir, longApp, PATH_BUF))
         appDir = longApp;
@@ -722,9 +792,11 @@ static int install(const pchar *appDir, const pchar *newDir,
 #else
     snprintf(portableSrc, sizeof(portableSrc), "%s/GhostDownloader", exeDir);
 #endif
+    // 便携数据不属于发行包，要从旧安装位置复制到新树；复制失败就中止，不能用空数据启动新版。
     if (hasDir(portableSrc)) {
         if (buildNewPortableFolder(portableDst, PATH_BUF, appDir, newDir, exeDir) != 0)
             return -1;
+        // 清掉上次失败可能留下的目录，并确认确实删净，避免新旧数据混在一起。
         deleteDir(portableDst);
         if (hasDir(portableDst))
             return -1;
@@ -732,14 +804,17 @@ static int install(const pchar *appDir, const pchar *newDir,
             return -1;
     }
 #ifdef _WIN32
+    // 保留安装器生成的卸载程序，否则新目录上线后控制面板无法卸载。
     installUninstaller(appDir, newDir);
 #endif
 
     int swapOk = 0;
 #if defined(__APPLE__) || defined(__linux__)
     if (swapDirs(newDir, appDir) == 0) {
-        /* After swap, newDir holds the old tree. Leaving it there makes
-           the next patch reuse it as New Dir. */
+        /*
+         * 交换后 newDir 里是旧版本目录。必须挪到 backupDir 或删除，
+         * 否则下次更新看到 newDir 已存在，可能把陈旧目录当作新版本复用。
+         */
         if (rename(newDir, backupDir) != 0) {
             logMsg("rename old to backup failed (%s), deleting leftover", strerror(errno));
             deleteDir(newDir);
@@ -750,9 +825,11 @@ static int install(const pchar *appDir, const pchar *newDir,
     }
 #endif
     if (!swapOk) {
+        // Windows 等平台没有目录交换：先把旧目录挪到备份，再放入新目录。
         if (moveDir(appDir, backupDir) != 0)
             return -1;
         if (moveDir(newDir, appDir) != 0) {
+            // 新目录未能就位时把旧目录搬回来，保证应用仍能启动。
             moveDir(backupDir, appDir);
             return -1;
         }
@@ -761,6 +838,10 @@ static int install(const pchar *appDir, const pchar *newDir,
 }
 
 #ifdef _WIN32
+/*
+ * 提权更新后不应把日常应用长期留在管理员权限下。
+ * 从桌面 Shell 的任务栏进程复制当前登录用户的令牌，再用它启动新版。
+ */
 static int startAppAsUser(const wchar_t *exe) {
     HWND tray = FindWindowW(L"Shell_TrayWnd", NULL);
     if (!tray) return -1;
@@ -782,6 +863,7 @@ static int startAppAsUser(const wchar_t *exe) {
         wsnprintf(cmd, PATH_BUF, L"\"%ls\"", exe);
         STARTUPINFOW si = { .cb = sizeof(si) };
         PROCESS_INFORMATION pi = {0};
+        // 主令牌属于非提权的桌面用户，新应用因此以普通权限运行。
         if (CreateProcessAsUserW(hPrimary, NULL, cmd, NULL, NULL, FALSE,
                                  0, NULL, NULL, &si, &pi)) {
             CloseHandle(pi.hProcess);
@@ -796,6 +878,7 @@ static int startAppAsUser(const wchar_t *exe) {
 }
 #endif
 
+/* 启动更新后的主程序；Windows 提权场景优先降回原用户，失败时才用当前身份直接创建进程。 */
 static int startApp(const pchar *exe) {
 #ifdef _WIN32
     if (isElevated() && startAppAsUser(exe) == 0)
@@ -820,6 +903,10 @@ static int startApp(const pchar *exe) {
 }
 
 #ifdef __APPLE__
+/*
+ * macOS 安装到受保护目录时，通过系统授权服务申请管理员权限，
+ * 再把更新器作为一次性 launchd 任务提交，由系统以 root 身份重新执行更新流程。
+ */
 static int restartElevated(const char *appDir, const char *appExe,
                            const char *patchFile) {
     char exePath[PATH_BUF];
@@ -832,6 +919,7 @@ static int restartElevated(const char *appDir, const char *appExe,
                             kAuthorizationFlagDefaults, &auth) != errAuthorizationSuccess)
         return -1;
 
+    // 请求管理员权限，用户取消或授权失败时返回非零，由调用方重启旧版本。
     AuthorizationItem right = { "system.privilege.admin", 0, NULL, 0 };
     AuthorizationRights rights = { 1, &right };
     OSStatus st = AuthorizationCopyRights(
@@ -846,6 +934,7 @@ static int restartElevated(const char *appDir, const char *appExe,
         return -1;
     }
 
+    // 以 root 身份执行时没有原应用 PID 可等，因此第一项参数传 0。
     CFStringRef args[5];
     int nArgs = 0;
     args[nArgs++] = CFStringCreateWithCString(NULL, exePath, kCFStringEncodingUTF8);
@@ -857,6 +946,7 @@ static int restartElevated(const char *appDir, const char *appExe,
     CFArrayRef progArgs = CFArrayCreate(NULL, (const void **)args, nArgs,
                                         &kCFTypeArrayCallBacks);
 
+    // 描述一次性 launchd 任务：提交后立即运行，KeepAlive 为 false，任务结束或失败都不会被反复拉起。
     CFStringRef keys[] = {
         CFSTR("Label"),
         CFSTR("ProgramArguments"),
@@ -898,6 +988,11 @@ static int restartElevated(const char *appDir, const char *appExe,
 #endif
 
 #ifdef _WIN32
+/*
+ * 更新器本身位于待替换的安装目录内，运行中的 exe 会阻止目录搬移。
+ * 因此首次启动时先把自身和 hpatchz 复制到临时目录，再从那里重新启动接管更新。
+ * 返回 1 表示已转交新进程，0 表示当前已在目录外无需迁移，-1 表示迁移失败。
+ */
 static int restartFromTemp(const wchar_t *appDir, int wargc, wchar_t **wargv) {
     wchar_t exePath[PATH_BUF], longExe[PATH_BUF], longApp[PATH_BUF];
     if (!GetModuleFileNameW(NULL, exePath, PATH_BUF))
@@ -916,12 +1011,14 @@ static int restartFromTemp(const wchar_t *appDir, int wargc, wchar_t **wargv) {
         return 0;
     size_t len = wcslen(longApp);
 
+    // 统一长路径后检查自身是否在 appDir 内，要求分隔符边界，避免误判前缀相同的相邻目录。
     if (_wcsnicmp(longExe, longApp, len) != 0)
         return 0;
     wchar_t c = longExe[len];
     if (c != L'\\' && c != L'/')
         return 0;
 
+    // 固定放在临时目录的 gd_updater 子目录，并带上后续可能用到的补丁工具。
     wchar_t tempDir[PATH_BUF];
     if (!GetTempPathW(PATH_BUF, tempDir))
         return -1;
@@ -935,10 +1032,12 @@ static int restartFromTemp(const wchar_t *appDir, int wargc, wchar_t **wargv) {
     wsnprintf(srcHpatchz, PATH_BUF, L"%ls\\hpatchz.exe", appDirClean);
     wsnprintf(dstHpatchz, PATH_BUF, L"%ls\\hpatchz.exe", tempDir);
 
+    // 不覆盖已存在的临时文件，避免改写可能仍在运行的旧更新器副本。
     if (!CopyFileW(exePath, dstUpdater, FALSE) ||
         !CopyFileW(srcHpatchz, dstHpatchz, FALSE))
         return -1;
 
+    // 重新拼接命令行，让临时副本原样继承应用 PID、安装路径、补丁路径和版本。
     wchar_t cmd[PATH_BUF * 4];
     size_t cmdSize = PATH_BUF * 4;
     int pos = _snwprintf(cmd, cmdSize, L"\"%ls\"", dstUpdater);
@@ -952,6 +1051,7 @@ static int restartFromTemp(const wchar_t *appDir, int wargc, wchar_t **wargv) {
     cmd[cmdSize - 1] = L'\0';
     if (truncated) return -1;
 
+    // 临时副本独立运行，工作目录也设为临时目录，原更新器退出后不会留下占用安装目录的句柄。
     STARTUPINFOW si = { .cb = sizeof(si) };
     PROCESS_INFORMATION pi = {0};
     if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE,
@@ -963,8 +1063,73 @@ static int restartFromTemp(const wchar_t *appDir, int wargc, wchar_t **wargv) {
     CloseHandle(pi.hThread);
     return 1;
 }
+
+/* 判断进程是否从应用目录内启动，要求完整目录边界。 */
+static int isInAppDir(const wchar_t *path, const wchar_t *appDir) {
+    size_t len = wcslen(appDir);
+    while (len > 0 && (appDir[len - 1] == L'\\' || appDir[len - 1] == L'/'))
+        len--;
+    if (len == 0 || _wcsnicmp(path, appDir, len) != 0)
+        return 0;
+    wchar_t next = path[len];
+    return next == L'\\' || next == L'/' || next == L'\0';
+}
+
+/*
+ * 替换安装目录前结束其中仍在运行的进程。
+ * 更新期间重新打开的旧版本会加载目录内的 DLL，导致目录移动失败并退回旧版本。
+ */
+static void stopProcessesInAppDir(const wchar_t *appDir) {
+    // 进程映像可能返回短路径，统一成长路径再比较。
+    wchar_t longApp[PATH_BUF];
+    if (GetLongPathNameW(appDir, longApp, PATH_BUF))
+        appDir = longApp;
+
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return;
+    PROCESSENTRY32W entry = { .dwSize = sizeof(entry) };
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            // 更新器自己可能仍位于应用目录，不能结束自身。
+            if (entry.th32ProcessID == GetCurrentProcessId())
+                continue;
+            HANDLE process = OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE,
+                FALSE, entry.th32ProcessID);
+            if (!process)
+                continue;
+            wchar_t exePath[PATH_BUF];
+            DWORD pathLen = PATH_BUF;
+            if (QueryFullProcessImageNameW(process, 0, exePath, &pathLen)) {
+                wchar_t longExe[PATH_BUF];
+                if (GetLongPathNameW(exePath, longExe, PATH_BUF)) {
+                    wcsncpy(exePath, longExe, PATH_BUF - 1);
+                    exePath[PATH_BUF - 1] = L'\0';
+                }
+                if (isInAppDir(exePath, appDir)) {
+                    logMsg("stopping process %lu before replacing app dir: " PFMT,
+                           entry.th32ProcessID, exePath);
+                    if (TerminateProcess(process, 1) != 0)
+                        // 等进程退出并释放文件映射后再替换目录。
+                        WaitForSingleObject(process, 5000);
+                    else
+                        logMsg("terminate failed (err=%lu)", GetLastError());
+                }
+            }
+            CloseHandle(process);
+        } while (Process32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+}
 #endif
 
+/*
+ * 更新主流程：
+ * 1. 等待主程序退出；Windows 先迁到临时目录，必要时申请提权。
+ * 2. 把完整包或补丁准备到 appDir_new。
+ * 3. 替换安装目录，启动新版并同步卸载信息；失败则回滚或至少重启旧版。
+ */
 int main(int argc, char *argv[]) {
     if (argc < 4 || argc > 6) {
         fprintf(stderr, "usage: updater <appPID> <appDir> <appExe> [patchFile [version]]\n");
@@ -976,10 +1141,12 @@ int main(int argc, char *argv[]) {
     wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
     if (!wargv || wargc < 4) return EXIT_BAD_ARGS;
 
+    // 若自身位于安装目录，这里只负责启动临时副本；新副本会重新走完 main。
     int relocated = restartFromTemp(wargv[2], wargc, wargv);
     if (relocated > 0)
         return EXIT_OK;
 
+    // wargv[1] 为应用 PID，[2] 为安装目录，[3] 为主程序路径；后两项分别是补丁/暂存目录和版本号。
     unsigned long appPid = wcstoul(wargv[1], NULL, 10);
     const wchar_t *appDir    = wargv[2];
     const wchar_t *appExe    = wargv[3];
@@ -996,6 +1163,7 @@ int main(int argc, char *argv[]) {
     const char   *patchFile = argc >= 5 ? argv[4] : NULL;
 #endif
 
+    // 新目录和备份目录与安装目录同级，放在同一磁盘卷上才能用重命名完成替换。
     pchar newDir[PATH_BUF], backupDir[PATH_BUF], updaterDir[PATH_BUF], exeDir[PATH_BUF];
 #ifdef _WIN32
     wsnprintf(newDir,    PATH_BUF, L"%ls_new",    appDir);
@@ -1017,7 +1185,7 @@ int main(int argc, char *argv[]) {
         closeLog();
         return EXIT_RENAME_FAILED;
     }
-    /* Windows locks the process cwd against MoveFile. */
+    /* 进程的工作目录也会阻止目录重命名，切换到更新器自身所在目录（临时目录）后再更新。 */
     if (updaterDir[0] && !SetCurrentDirectoryW(updaterDir))
         logMsg("SetCurrentDirectory \"" PFMT "\" failed (err=%lu)",
                updaterDir, GetLastError());
@@ -1035,6 +1203,7 @@ int main(int argc, char *argv[]) {
     logMsg("pid=%lu appDir=\"" PFMT "\" exe=\"" PFMT "\" patch=\"" PFMT "\"",
            appPid, appDir, appExe, patchLabel);
 
+    // 主程序仍在运行时会占用可执行文件和任务数据，必须等它完全退出才开始改动安装目录。
     logMsg("waiting for app %lu ...", appPid);
     if (waitForProcessExit(appPid, 30000) != 0) {
         logMsg("timeout");
@@ -1049,8 +1218,10 @@ int main(int argc, char *argv[]) {
     wcsncpy(parentDir, appDir, PATH_BUF - 1);
     parentDir[PATH_BUF - 1] = L'\0';
     toDirname(parentDir);
+    // 安装目录和父目录都要可写：前者要被移走，后者存放同级的新目录和备份。
     if (!canWriteDir(appDir) || !canWriteDir(parentDir)) {
         if (!isElevated()) {
+            // 普通权限不足时请求管理员权限重启自己；当前进程只负责提交，不继续修改文件。
             logMsg("appDir or its parent not writable, elevating");
             closeLog();
             int elevated = restartElevated(wargc, wargv);
@@ -1066,13 +1237,15 @@ int main(int argc, char *argv[]) {
     }
 #endif
 
+    // 备份只有新版成功启动后才有意义，先清掉上次更新可能遗留的旧备份。
     deleteDir(backupDir);
 
+    // patchFile 是目录时表示完整包已由主程序解压到暂存目录；否则是等待应用的增量补丁文件。
     int isStagedDir = patchFile && hasDir(patchFile);
 
     if (patchFile) {
         if (isStagedDir) {
-            /* An existing New Dir can be old or incomplete; Staging has the latest tree. */
+            /* 已有的 newDir 可能是上次失败留下的旧树或不完整内容，暂存目录才是本次最新版本，先清空目标。 */
             deleteDir(newDir);
             logMsg("moving staged dir " PFMT " -> " PFMT, patchFile, newDir);
             if (hasDir(newDir) || moveDir(patchFile, newDir) != 0) {
@@ -1082,8 +1255,10 @@ int main(int argc, char *argv[]) {
                 return EXIT_RENAME_FAILED;
             }
         } else if (hasDir(newDir)) {
+            // newDir 可能在上次更新时已生成完毕，无需重复应用同一个补丁。
             logMsg("reusing " PFMT, newDir);
         } else if (runHpatchz(updaterDir, appDir, patchFile, newDir) != 0) {
+            // 补丁失败时清掉不完整的新目录和失效补丁，防止下次误复用，然后重启旧版。
             logMsg("hpatchz failed");
             deleteDir(newDir);
             closeLog();
@@ -1100,9 +1275,12 @@ int main(int argc, char *argv[]) {
     }
 
 #ifdef _WIN32
-    /* Windows cannot MoveFile a directory while updater.log is open inside it. */
+    // 残留进程会锁住安装目录，必须在搬移目录前清理。
+    stopProcessesInAppDir(appDir);
+    // 更新日志位于应用目录时也会阻止目录移动，先关闭日志句柄。
     closeLog();
 #endif
+    // 补丁已经展开到 newDir，替换前删除补丁文件；若仍能读到说明删除失败，此时中止并重启旧版。
     if (patchFile && !isStagedDir) {
 #ifdef _WIN32
         _wremove(patchFile);
@@ -1120,6 +1298,7 @@ int main(int argc, char *argv[]) {
     if (install(appDir, newDir, backupDir, exeDir) != 0) {
 #ifdef __APPLE__
         if (geteuid() != 0) {
+            // macOS 普通用户无法替换受保护目录，带原参数请求管理员权限重新执行更新。
             openLog(exeDir);
             logMsg("install failed, requesting elevation");
             if (restartElevated(appDir, appExe, patchFile) == 0) {
@@ -1143,17 +1322,19 @@ int main(int argc, char *argv[]) {
     logMsg("installed");
 
 #ifdef __APPLE__
+    // 全量替换后修复 macOS 应用包的资源链接。
     restructureBundle(appDir);
 #endif
 
 #ifndef _WIN32
-    /* Avoid passing a deleted Backup Dir as cwd when the old process started inside App Dir. */
+    /* 旧进程可能从安装目录启动，其 cwd 随目录替换可能指向将被删除的备份目录；切到新安装目录再收尾。 */
     if (chdir(appDir) != 0)
         logMsg("chdir \"" PFMT "\" failed: %s", appDir, strerror(errno));
 #endif
 
     logMsg("starting " PFMT, appExe);
     if (startApp(appExe) != 0) {
+        // 新版无法启动时恢复旧目录：先把新版挪到 newDir，再把备份放回 appDir，最后清理新版。
         logMsg("start failed, rolling back");
         closeLog();
         if (hasDir(backupDir) && moveDir(appDir, newDir) == 0) {
@@ -1166,10 +1347,12 @@ int main(int argc, char *argv[]) {
     }
 
 #ifdef _WIN32
+    // 新版本已成功启动才更新卸载项版本号；启动失败回滚时注册表仍保留旧版本信息。
     if (version && version[0])
         setUninstallVersion(appDir, version);
 #endif
 
+    // 收尾删除旧版本备份，保留新安装目录和更新日志。
     deleteDir(backupDir);
     logMsg("ok");
     closeLog();
