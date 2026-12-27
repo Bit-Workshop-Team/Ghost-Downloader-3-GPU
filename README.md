@@ -81,9 +81,7 @@ This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloa
 
 ### Fixes included
 
-- **Windows UI animation cadence drift and screen tearing**: Qt advances property animations on a default timer interval of 16 ms, nominally about 62.5 updates per second, with an average of about 15.98 ms or 62.6 updates per second measured locally. A 60 Hz display refreshes once every 16.67 ms. Because the two rates are not identical, their phases gradually drift apart, which can cause mistimed animation frames or screen tearing on affected displays. This fork adds a Windows-only beat aligner that waits for DWM to complete a composition cycle before each Qt property-animation tick advances, keeping animation updates closer to the actual composition cadence and reducing premature updates and phase drift.
-
-  Enable or disable it under Settings -> Personalization using the "Animation Beat Alignment" switch. It is enabled by default and takes effect immediately. It only adjusts this app's Qt property-animation pacing. It does not change the display refresh rate or system settings, is not a driver-level synchronization mechanism, and cannot guarantee elimination of tearing on every display, driver, or multi-monitor setup. If `DwmFlush` returns an error or stops producing an actual wait, the beat aligner automatically falls back to the original refresh-rate-based interval.
+- **Windows screen tearing and GPU presentation**: On Windows, Qt Widgets uses the D3D11 RHI swap-chain presentation path instead of the default GDI backing-store flush. The Windows transparent window material choices and the old animation beat aligner were removed because they are incompatible with RHI presentation. Settings -> Personalization no longer offers transparent background materials on Windows; the window always uses an opaque background.
 
 ### Upstream synchronization
 
@@ -91,7 +89,7 @@ This fork keeps tracking upstream fixes, features, and translations while preser
 
 ### Automated synchronization and releases
 
-A GitHub Actions workflow checks upstream's latest stable release every day at 03:17 China Standard Time (UTC+8). If that version has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests. It then builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
+A GitHub Actions workflow checks upstream's latest stable release and `main` branch every day at 03:17 China Standard Time (UTC+8). If the latest stable release has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests; after that it builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. If the latest release is already published but upstream `main` has unmerged commits, the workflow tries to merge that branch, runs the tests, and pushes `main`. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
 
 <!-- FEATURES -->
 ## Features

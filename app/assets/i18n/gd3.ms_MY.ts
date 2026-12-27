@@ -4843,16 +4843,6 @@ Data akan disalin ke lokasi baharu dan aplikasi akan ditutup selepas itu. Sila l
       <source>选择导出路径</source>
       <translation>Pilih Laluan Eksport</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>Penyelarasan Rentak Animasi</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>Penyelaras rentak cuba memadankan animasi antara muka dengan rentak komposisi Windows untuk mengurangkan koyakan skrin pada sesetengah paparan. Ia tidak mengubah kadar muat semula atau tetapan sistem; matikan jika animasi tersekat-sekat atau menjadi perlahan.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

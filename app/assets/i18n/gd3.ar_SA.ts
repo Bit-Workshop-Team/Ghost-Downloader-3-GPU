@@ -4837,16 +4837,6 @@ http://example.com/{mp4,mkv}/video</translation>
       <source>选择导出路径</source>
       <translation>اختيار مسار التصدير</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>محاذاة إيقاع الرسوم المتحركة</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>يحاول محاذي الإيقاع مواءمة حركة الواجهة مع إيقاع التركيب في Windows للحد من تمزق الصورة على بعض الشاشات. لا يغيّر معدل التحديث أو إعدادات النظام؛ أوقفه إذا أصبحت الحركة متقطعة أو أبطأ.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

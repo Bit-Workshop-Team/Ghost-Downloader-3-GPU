@@ -4849,16 +4849,6 @@ Data will be copied to new location and the app will then exit. Please manually 
       <source>选择导出路径</source>
       <translation>Select Export Path</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>Animation Beat Alignment</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>The beat aligner tries to keep UI animations in step with Windows' composition cadence to reduce screen tearing on some displays. It does not change the refresh rate or system settings; turn it off if animations stutter or slow down.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

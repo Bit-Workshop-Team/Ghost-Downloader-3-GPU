@@ -33,6 +33,9 @@ def setupEnvironment() -> None:
     from qfluentwidgets import qconfig
 
     if sys.platform == "win32":
+        # 试验：让 Qt Widgets 走 D3D11 RHI 交换链呈现，默认路径仍是 GDI BitBlt
+        os.environ.setdefault("QT_WIDGETS_RHI", "1")
+        os.environ.setdefault("QT_WIDGETS_RHI_BACKEND", "d3d11")
         setupHiddenSubprocess()
 
     from app.view.qfw_patch import (
@@ -76,12 +79,6 @@ def startApp(application: Application, primaryInstance: PrimaryInstance, isSilen
     locale = QLocale() if localeName == "Auto" else QLocale(localeName)
     cfg.set(cfg.fontFamilies, buildFontFamilies(locale, application.font().defaultFamily()), save=False)
     application.setQuitOnLastWindowClosed(False)
-
-    if sys.platform == "win32":
-        from app.platform.windows import BeatAligner
-        beatAligner = BeatAligner(application.primaryScreen().refreshRate(), cfg.isBeatAlignerEnabled.value)
-        cfg.isBeatAlignerEnabled.valueChanged.connect(beatAligner.setEnabled)
-        application.aboutToQuit.connect(beatAligner.close)
 
     if sys.platform == "darwin":
         from app.view.shell.dock import setDockIconVisible

@@ -287,14 +287,7 @@ class Config(QConfig):
     aria2RpcEmulateFingerprint = ConfigItem("Aria2Rpc", "EmulateFingerprint", False, BoolValidator())
 
     # 个性化
-    if sys.platform == "win32":
-        from app.platform.windows import isWin10
-        backgroundEffect = OptionsConfigItem(
-            "Personalization", "BackgroundEffect",
-            "None" if isWin10() else "Mica",
-            OptionsValidator(["Acrylic", "Mica", "MicaAlt", "Aero", "None"]),
-        )
-    elif sys.platform == "darwin":
+    if sys.platform == "darwin":
         backgroundEffect = OptionsConfigItem(
             "Personalization", "BackgroundEffect",
             "Acrylic",
@@ -366,11 +359,7 @@ class Config(QConfig):
             super().set(self.lastOutputFolder, "", save=save)
 
 
-class WindowsConfig(Config):
-    isBeatAlignerEnabled = ConfigItem("Personalization", "BeatAlignerEnabled", True, BoolValidator())
-
-
-cfg = WindowsConfig() if sys.platform == "win32" else Config()
+cfg = Config()
 
 
 def currentOutputFolder() -> Path:

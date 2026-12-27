@@ -4838,16 +4838,6 @@ Daten werden an den neuen Speicherort kopiert und die App wird anschließend bee
       <source>选择导出路径</source>
       <translation>Exportpfad auswählen</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>Taktausrichtung für Animationen</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>Der Taktausrichter versucht, Oberflächenanimationen am Kompositionstakt von Windows auszurichten, um Bildzerreißen auf einigen Displays zu verringern. Er ändert weder die Bildwiederholrate noch Systemeinstellungen; bei Rucklern oder verlangsamten Animationen ausschalten.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

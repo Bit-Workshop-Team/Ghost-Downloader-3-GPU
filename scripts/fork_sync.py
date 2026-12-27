@@ -20,6 +20,7 @@ SOURCE_LOCALE = "zh_CN"
 GENERATED_CONFLICT = re.compile(r"^app/assets/i18n/gd3\.[A-Za-z0-9_]+\.(?:qm|ts)$")
 GENERATED_RESOURCE = "app/assets/resources.rcc"
 TAG_PATTERN = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
+BRANCH_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -34,8 +35,17 @@ def validateTag(tag: str) -> None:
         raise RuntimeError(f"Upstream release tag is not a stable vX.Y.Z tag: {tag!r}")
 
 
+def validateBranch(branch: str) -> None:
+    if not BRANCH_PATTERN.fullmatch(branch) or ".." in branch:
+        raise RuntimeError(f"Invalid upstream branch name: {branch!r}")
+
+
 def upstreamRef(tag: str) -> str:
     return f"refs/fork-upstream/{tag}"
+
+
+def branchRef(branch: str) -> str:
+    return f"refs/fork-upstream/branch/{branch}"
 
 
 def readVersion() -> str:
@@ -167,20 +177,16 @@ def allowedConflict(path: str) -> bool:
     return path == GENERATED_RESOURCE or bool(GENERATED_CONFLICT.fullmatch(path))
 
 
-def mergeRelease(tag: str) -> bool:
-    validateTag(tag)
-    ref = upstreamRef(tag)
-    git("fetch", "--no-tags", UPSTREAM_URL, f"+refs/tags/{tag}:{ref}")
+def mergeTarget(ref: str, message: str, expectedVersion: str | None = None) -> bool:
     target = git("rev-parse", "--verify", f"{ref}^{{commit}}").stdout.strip()
     ancestor = git("merge-base", "--is-ancestor", target, "HEAD", check=False)
     if ancestor.returncode == 0:
-        print(f"Upstream {tag} is already merged into main")
+        print(f"Upstream {ref} is already merged into main")
         return False
     if ancestor.returncode != 1:
-        raise RuntimeError(f"Cannot compare {tag} with HEAD: {ancestor.stderr}")
+        raise RuntimeError(f"Cannot compare {ref} with HEAD: {ancestor.stderr}")
     if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
         raise RuntimeError("Working tree must be clean before syncing")
-    message = f"chore(sync): 同步上游发行版 {tag}"
     result = git("merge", "--no-ff", "--no-commit", "-m", message, target, check=False)
     print(result.stdout + result.stderr, end="")
     if result.returncode not in (0, 1):
@@ -205,27 +211,49 @@ def mergeRelease(tag: str) -> bool:
     for locale, entries in overlay.items():
         if locale != SOURCE_LOCALE:
             applyOverlay(locale, entries)
-    expected = tag.removeprefix("v")
-    version = readVersion()
-    if version != expected:
-        git("merge", "--abort", check=False)
-        raise RuntimeError(f"Release tag {tag} contains VERSION {version!r}, expected {expected!r}")
+    if expectedVersion is not None:
+        version = readVersion()
+        if version != expectedVersion:
+            git("merge", "--abort", check=False)
+            raise RuntimeError(f"Release tag {ref} contains VERSION {version!r}, expected {expectedVersion!r}")
     return True
 
 
-def finalizeSync(tag: str) -> bool:
+def mergeRelease(tag: str) -> bool:
     validateTag(tag)
-    expected = tag.removeprefix("v")
-    version = readVersion()
-    if version != expected:
-        raise RuntimeError(f"Expected VERSION {expected!r}, found {version!r}")
+    ref = upstreamRef(tag)
+    git("fetch", "--no-tags", UPSTREAM_URL, f"+refs/tags/{tag}:{ref}")
+    return mergeTarget(ref, f"chore(sync): 同步上游发行版 {tag}", tag.removeprefix("v"))
+
+
+def mergeBranch(branch: str) -> bool:
+    validateBranch(branch)
+    ref = branchRef(branch)
+    git("fetch", "--no-tags", UPSTREAM_URL, f"+refs/heads/{branch}:{ref}")
+    return mergeTarget(ref, f"chore(sync): 同步上游分支 {branch}")
+
+
+def finalizeSync(tag: str | None = None, branch: str | None = None) -> bool:
+    if (tag is None) == (branch is None):
+        raise RuntimeError("Specify exactly one of tag or branch")
+    if tag is not None:
+        validateTag(tag)
+        expected = tag.removeprefix("v")
+        version = readVersion()
+        if version != expected:
+            raise RuntimeError(f"Expected VERSION {expected!r}, found {version!r}")
+        message = f"chore(sync): 同步上游发行版 {tag}"
+    else:
+        assert branch is not None
+        validateBranch(branch)
+        message = f"chore(sync): 同步上游分支 {branch}"
     merged = git("rev-parse", "--verify", "-q", "MERGE_HEAD", check=False).returncode == 0
     verifyOverlay(loadOverlay())
     if merged:
         if git("diff", "--name-only", "--diff-filter=U").stdout.strip():
             raise RuntimeError("Unresolved conflicts remain")
         git("add", "-A")
-        git("commit", "-m", f"chore(sync): 同步上游发行版 {tag}")
+        git("commit", "-m", message)
         print(git("log", "-1", "--oneline").stdout.strip())
     return merged
 
@@ -242,17 +270,21 @@ def writeOutputs(**values: object) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    merge = commands.add_parser("merge", help="fetch and merge an upstream release without committing")
-    merge.add_argument("--tag", required=True)
+    merge = commands.add_parser("merge", help="fetch and merge upstream code without committing")
+    mergeTargetArgs = merge.add_mutually_exclusive_group(required=True)
+    mergeTargetArgs.add_argument("--tag")
+    mergeTargetArgs.add_argument("--branch")
     finalize = commands.add_parser("finalize", help="verify generated translations and commit the merge")
-    finalize.add_argument("--tag", required=True)
+    finalizeTargetArgs = finalize.add_mutually_exclusive_group(required=True)
+    finalizeTargetArgs.add_argument("--tag")
+    finalizeTargetArgs.add_argument("--branch")
     args = parser.parse_args()
     try:
         if args.command == "merge":
-            merged = mergeRelease(args.tag)
+            merged = mergeRelease(args.tag) if args.tag else mergeBranch(args.branch)
             writeOutputs(merged=merged)
         else:
-            merged = finalizeSync(args.tag)
+            merged = finalizeSync(args.tag, args.branch)
             writeOutputs(version=readVersion(), merged=merged)
     except RuntimeError as error:
         print(f"error: {error}", file=sys.stderr)

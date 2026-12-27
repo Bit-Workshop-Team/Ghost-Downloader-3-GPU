@@ -203,7 +203,7 @@ def blockedFolder(downloadFolder):
 
 @pytest.fixture
 def config(downloadFolder):
-    # WindowsConfig 继承 Config 的配置项，重置时需覆盖整个继承链
+    # 重置配置项时需覆盖整个继承链
     for cls in type(cfg).__mro__:
         for item in vars(cls).values():
             if isinstance(item, ConfigItem):

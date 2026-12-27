@@ -4842,16 +4842,6 @@ Os dados serão copiados para o novo local e o programa será encerrado. Reabra 
       <source>选择导出路径</source>
       <translation>Selecionar caminho de exportação</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>Alinhamento do ritmo das animações</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>O alinhador de ritmo tenta ajustar as animações da interface à cadência de composição do Windows para reduzir o efeito tearing em alguns monitores. Ele não altera a taxa de atualização nem as configurações do sistema; desative se as animações engasgarem ou ficarem mais lentas.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

@@ -4845,16 +4845,6 @@ I dati saranno copiati nella nuova posizione e l'app verrà chiusa. Riapri manua
       <source>选择导出路径</source>
       <translation>Percorso esportazione</translation>
     </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="360"/>
-      <source>动画节拍对齐</source>
-      <translation>Allineamento del ritmo delle animazioni</translation>
-    </message>
-    <message>
-      <location filename="../../view/pages/setting_page.py" line="361"/>
-      <source>节拍对齐器尝试让界面动画跟随 Windows 的合成节拍，以缓解部分显示屏的画面撕裂；不改动刷新率或系统设置，若动画卡顿或变慢可关闭</source>
-      <translation>L'allineatore di ritmo tenta di adeguare le animazioni dell'interfaccia alla cadenza di composizione di Windows per ridurre lo strappo dell'immagine su alcuni display. Non modifica la frequenza di aggiornamento né le impostazioni di sistema; disattivalo se le animazioni vanno a scatti o rallentano.</translation>
-    </message>
   </context>
   <context>
     <name>Shutdown</name>

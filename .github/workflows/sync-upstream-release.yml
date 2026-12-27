@@ -1,4 +1,4 @@
-name: Sync Upstream Release
+name: Sync Upstream
 
 on:
   schedule:
@@ -17,6 +17,7 @@ concurrency:
 
 env:
   UPSTREAM_REPOSITORY: XiaoYouChR/Ghost-Downloader-3
+  UPSTREAM_BRANCH: main
 
 jobs:
   sync:
@@ -24,6 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       should_release: ${{ steps.check.outputs.should_release }}
+      branch: ${{ steps.check.outputs.branch }}
       version: ${{ steps.sync.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
       merged: ${{ steps.sync.outputs.merged }}
@@ -48,7 +50,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.0
 
-      - name: Detect new upstream release
+      - name: Detect upstream release and branch changes
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,38 +64,72 @@ jobs:
           STATE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq 'if .draft then "draft" else "published" end' 2>/dev/null || true)
           if [ "$STATE" = "published" ]; then
             SHOULD_RELEASE=false
-            echo "${TAG} 已在本 fork 发布，跳过同步与构建。"
+            echo "${TAG} 已在本 fork 发布，不重复构建发行版。"
           else
             SHOULD_RELEASE=true
             echo "检测到待处理的上游发行版 ${TAG}，fork 发布状态: ${STATE:-missing}。"
           fi
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPOSITORY}.git" "+refs/heads/${UPSTREAM_BRANCH}:refs/fork-upstream/branch/${UPSTREAM_BRANCH}"
+          if git merge-base --is-ancestor "refs/fork-upstream/branch/${UPSTREAM_BRANCH}" HEAD; then
+            BRANCH_PENDING=false
+            echo "上游分支 ${UPSTREAM_BRANCH} 没有未合并提交。"
+          else
+            BRANCH_PENDING=true
+            echo "上游分支 ${UPSTREAM_BRANCH} 有未合并提交。"
+          fi
+          if [ "$SHOULD_RELEASE" = "true" ]; then
+            SHOULD_SYNC=true
+            SYNC_KIND=tag
+            SYNC_TARGET="$TAG"
+            echo "本次同步目标: 上游发行版 ${SYNC_TARGET}。"
+          elif [ "$BRANCH_PENDING" = "true" ]; then
+            SHOULD_SYNC=true
+            SYNC_KIND=branch
+            SYNC_TARGET="$UPSTREAM_BRANCH"
+            echo "本次同步目标: 上游分支 ${SYNC_TARGET}。"
+          else
+            SHOULD_SYNC=false
+            SYNC_KIND=""
+            SYNC_TARGET=""
+            echo "上游没有待同步的发行版或分支提交。"
+          fi
           {
             echo "tag=${TAG}"
+            echo "branch=${UPSTREAM_BRANCH}"
             echo "should_release=${SHOULD_RELEASE}"
+            echo "branch_pending=${BRANCH_PENDING}"
+            echo "should_sync=${SHOULD_SYNC}"
+            echo "sync_kind=${SYNC_KIND}"
+            echo "sync_target=${SYNC_TARGET}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Configure git identity
-        if: steps.check.outputs.should_release == 'true'
+        if: steps.check.outputs.should_sync == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Install Linux Qt libraries
-        if: steps.check.outputs.should_release == 'true'
+        if: steps.check.outputs.should_sync == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1-mesa-dev libzstd1
 
-      - name: Merge upstream release
+      - name: Merge upstream changes
         id: merge
-        if: steps.check.outputs.should_release == 'true'
+        if: steps.check.outputs.should_sync == 'true'
         env:
-          UPSTREAM_TAG: ${{ steps.check.outputs.tag }}
+          SYNC_KIND: ${{ steps.check.outputs.sync_kind }}
+          SYNC_TARGET: ${{ steps.check.outputs.sync_target }}
         run: |
           set -euo pipefail
           uv python install 3.13
           uv sync --locked
-          uv run --no-sync python scripts/fork_sync.py merge --tag "$UPSTREAM_TAG"
+          if [ "$SYNC_KIND" = "tag" ]; then
+            uv run --no-sync python scripts/fork_sync.py merge --tag "$SYNC_TARGET"
+          else
+            uv run --no-sync python scripts/fork_sync.py merge --branch "$SYNC_TARGET"
+          fi
 
       - name: Rebuild translations and Qt resources
         if: steps.merge.outputs.merged == 'true'
@@ -104,33 +140,50 @@ jobs:
 
       - name: Commit synchronized merge
         id: sync
-        if: steps.check.outputs.should_release == 'true'
+        if: steps.check.outputs.should_sync == 'true'
         env:
-          UPSTREAM_TAG: ${{ steps.check.outputs.tag }}
-        run: uv run --no-sync python scripts/fork_sync.py finalize --tag "$UPSTREAM_TAG"
+          SYNC_KIND: ${{ steps.check.outputs.sync_kind }}
+          SYNC_TARGET: ${{ steps.check.outputs.sync_target }}
+        run: |
+          set -euo pipefail
+          if [ "$SYNC_KIND" = "tag" ]; then
+            uv run --no-sync python scripts/fork_sync.py finalize --tag "$SYNC_TARGET"
+          else
+            uv run --no-sync python scripts/fork_sync.py finalize --branch "$SYNC_TARGET"
+          fi
 
       - name: Test synchronized main
-        if: steps.check.outputs.should_release == 'true'
+        if: steps.check.outputs.should_sync == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
         run: uv run --no-sync pytest
 
       - name: Push synchronized main
-        if: steps.check.outputs.should_release == 'true' && steps.sync.outputs.merged == 'true'
+        if: steps.check.outputs.should_sync == 'true' && steps.sync.outputs.merged == 'true'
         run: git push origin HEAD:main
 
       - name: Report automation failure
-        if: failure() && steps.check.outputs.tag != ''
+        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.check.outputs.tag }}
+          BRANCH: ${{ steps.check.outputs.branch }}
         run: |
-          TITLE="自动同步上游发行版 ${TAG} 失败"
+          if [ -n "$TAG" ]; then
+            TITLE="自动同步上游发行版 ${TAG} 失败"
+            SUBJECT="上游发行版 ${TAG} "
+          elif [ -n "$BRANCH" ]; then
+            TITLE="自动同步上游分支 ${BRANCH} 失败"
+            SUBJECT="上游分支 ${BRANCH} "
+          else
+            TITLE="自动同步上游失败"
+            SUBJECT=""
+          fi
           if gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title --jq '.[].title' | grep -Fxq "$TITLE"; then
             echo "已有相同标题的未关闭 issue。"
             exit 0
           fi
-          BODY=$(printf '每日自动同步上游发行版 %s 失败。\n\n- 运行日志：%s/%s/actions/runs/%s\n- 若为代码冲突，main 保持同步前的状态；若为测试或构建失败，请根据日志修复后手动重新运行工作流。\n' "$TAG" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          BODY=$(printf '每日自动同步%s失败。\n\n- 运行日志：%s/%s/actions/runs/%s\n- 若为代码冲突，main 保持同步前的状态；若为测试或构建失败，请根据日志修复后手动重新运行工作流。\n' "$SUBJECT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
 
   build-windows:
@@ -324,7 +377,7 @@ jobs:
           cat > release-notes.md <<EOF
           **本发行版由 fork 自动同步上游 [${UPSTREAM_REPOSITORY}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}) 的正式发行版 [${TAG}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}/releases/tag/${TAG}) 后构建。**
 
-          包含本分支的 Windows 界面动画节拍对齐修复，以及上游 ${TAG} 的全部更新。完整的上游更新内容请查看上游发行说明。
+          包含本分支的 Windows GPU 呈现修复，以及上游 ${TAG} 的全部更新。完整的上游更新内容请查看上游发行说明。
 
           - Windows x86_64 / arm64 安装包（Inno Setup）与便携压缩包
           - 本自动构建未进行代码签名，Windows 可能显示 SmartScreen 提示

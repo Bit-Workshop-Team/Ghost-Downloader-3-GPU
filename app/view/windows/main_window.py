@@ -5,7 +5,7 @@ from collections.abc import Callable
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QCoreApplication, QEvent, QRect, QUrl, QTimer, Qt
+from PySide6.QtCore import QCoreApplication, QRect, QUrl, QTimer, Qt
 from PySide6.QtGui import QColor, QIcon, QDesktopServices, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
@@ -96,7 +96,6 @@ class MainWindow(MSFluentWindow):
         parent: QWidget | None = None,
     ) -> None:
         self._isGeometryRestored = False
-        self._isBackgroundEffectDirty = False
         self._macVisualEffectView = None
         self.searchEdit = None
         self._dropOverlay = None
@@ -110,7 +109,10 @@ class MainWindow(MSFluentWindow):
         self._speedMeter = speedMeter
         self._updateService = updateService
         self._plan = plan
-        self.setMicaEffectEnabled(False)
+        if sys.platform == "win32":
+            # 基类 AcrylicWindow 会写入透明样式表，Windows 固定使用不透明背景
+            self.setStyleSheet("")
+            self.setBackgroundColor(self._normalBackgroundColor())
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
         self._pages: dict[str, QWidget] = {}
@@ -181,6 +183,12 @@ class MainWindow(MSFluentWindow):
             self._updateService, parent=self,
         ))
 
+    def setMicaEffectEnabled(self, isEnabled: bool) -> None:
+        # 基类构造时会自动开启 Mica，RHI 呈现下会透出 DWM 材质，Windows 固定使用不透明背景
+        if sys.platform == "win32":
+            isEnabled = False
+        super().setMicaEffectEnabled(isEnabled)
+
     def _normalBackgroundColor(self):
         if sys.platform == "darwin" and cfg.backgroundEffect.value != "None":
             if isDarkTheme():
@@ -249,7 +257,6 @@ class MainWindow(MSFluentWindow):
             self._updateService.changed.connect(self._onUpdateChanged, owner=self)
 
         if sys.platform == "win32":
-            cfg.backgroundEffect.valueChanged.connect(self._setBackgroundEffectWin)
             self._speedMeter.speedChanged.connect(self._onSpeedChanged, owner=self)
         elif sys.platform == "darwin":
             cfg.backgroundEffect.valueChanged.connect(self._setBackgroundEffectMac)
@@ -562,8 +569,6 @@ class MainWindow(MSFluentWindow):
             else:
                 self.resize(960, 540)
                 self.move(QApplication.primaryScreen().availableGeometry().center() - self.rect().center())
-        if visible and not self.isVisible() and sys.platform == "win32":
-            self._refreshBackgroundEffect()
         super().setVisible(visible)
 
     def showEvent(self, event) -> None:
@@ -574,13 +579,7 @@ class MainWindow(MSFluentWindow):
             self.updateFrameless()
             self._refreshBackgroundEffect()
 
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if self._isBackgroundEffectDirty and event.type() == QEvent.Type.ThemeChange:
-            self._isBackgroundEffectDirty = False
-            self._refreshBackgroundEffect()
-
-    def _setTheme(self, value, deferBackgroundRefresh: bool = False) -> None:
+    def _setTheme(self, value) -> None:
         prevTheme = qconfig.theme
         qconfig.theme = value
         if qconfig.theme != prevTheme:
@@ -588,67 +587,23 @@ class MainWindow(MSFluentWindow):
         updateStyleSheet()
         qconfig.themeChangedFinished.emit()
         IconBodyLabel.clearCache()
-        if (
-            deferBackgroundRefresh
-            and sys.platform == "win32"
-            and cfg.backgroundEffect.value in {"Mica", "MicaBlur", "MicaAlt"}
-        ):
-            self._isBackgroundEffectDirty = True
-            return
-        self._isBackgroundEffectDirty = False
         self._refreshBackgroundEffect()
 
     def _onSystemColorSchemeChanged(self, colorScheme) -> None:
         if cfg.themeMode.value != Theme.AUTO:
             return
         if colorScheme == Qt.ColorScheme.Dark:
-            self._setTheme(Theme.DARK, deferBackgroundRefresh=True)
+            self._setTheme(Theme.DARK)
         elif colorScheme == Qt.ColorScheme.Light:
-            self._setTheme(Theme.LIGHT, deferBackgroundRefresh=True)
+            self._setTheme(Theme.LIGHT)
         else:
-            self._setTheme(Theme.AUTO, deferBackgroundRefresh=True)
+            self._setTheme(Theme.AUTO)
 
     def _refreshBackgroundEffect(self) -> None:
-        if sys.platform == "win32":
-            self._setBackgroundEffectWin(cfg.backgroundEffect.value)
-        elif sys.platform == "darwin":
+        if sys.platform == "darwin":
             self._setBackgroundEffectMac(cfg.backgroundEffect.value)
-
-    def _setBackgroundEffectWin(self, value: str) -> None:
-        isDark = isDarkTheme() if cfg.themeMode.value == Theme.AUTO else cfg.themeMode.value == Theme.DARK
-
-        if value == "Acrylic":
-            self.setStyleSheet(".MainWindow { background-color: transparent }")
-            self.windowEffect.setAcrylicEffect(self.winId(), "00000030" if isDark else "FFFFFF30")
-        elif value in {"Mica", "MicaBlur"}:
-            self.setStyleSheet(".MainWindow { background-color: transparent }")
-            self.windowEffect.setMicaEffect(self.winId(), isDark)
-        elif value == "MicaAlt":
-            self.setStyleSheet(".MainWindow { background-color: transparent }")
-            self.windowEffect.setMicaEffect(self.winId(), isDark, isAlt=True)
-        elif value == "Aero":
-            self.setStyleSheet(".MainWindow { background-color: transparent }")
-            self.windowEffect.setAeroEffect(self.winId())
-            if isLessThanWin10():
-                self.titleBar.closeBtn.hide()
-                self.titleBar.minBtn.hide()
-                self.titleBar.maxBtn.hide()
-        elif value == "None":
-            if isWin10():
-                self.windowEffect.accentPolicy.AccentState = ACCENT_STATE.ACCENT_ENABLE_GRADIENT.value
-                self.windowEffect.winCompAttrData.Attribute = WINDOWCOMPOSITIONATTRIB.WCA_ACCENT_POLICY.value
-                self.windowEffect.SetWindowCompositionAttribute(int(self.winId()), pointer(self.windowEffect.winCompAttrData))
-            else:
-                self.windowEffect.winCompAttrData.Attribute = WINDOWCOMPOSITIONATTRIB.WCA_ACCENT_POLICY.value
-                self.windowEffect.removeBackgroundEffect(self.winId())
-            self.setStyleSheet("")
-            if isLessThanWin10():
-                self.titleBar.closeBtn.show()
-                self.titleBar.minBtn.show()
-                self.titleBar.maxBtn.show()
-
-        self.backgroundColorAni.stop()
-        self.setBackgroundColor(self._normalBackgroundColor())
+        else:
+            self.setBackgroundColor(self._normalBackgroundColor())
 
     def paintEvent(self, e):
         if self._macVisualEffectView is not None:
@@ -716,44 +671,3 @@ class MainWindow(MSFluentWindow):
     def _setMacAcrylicAppearance(self) -> None:
         name = Cocoa.NSAppearanceNameDarkAqua if isDarkTheme() else Cocoa.NSAppearanceNameAqua
         self._macVisualEffectView.setAppearance_(Cocoa.NSAppearance.appearanceNamed_(name))
-
-
-if sys.platform == "win32":
-    from qframelesswindow.windows.c_structures import WINDOWCOMPOSITIONATTRIB
-    from app.platform.windows import isLessThanWin10, isWin10
-
-    if isWin10():
-        from ctypes import pointer
-        from ctypes.wintypes import MSG
-        from qframelesswindow import AcrylicWindow, FramelessWindow, WindowEffect
-        from qframelesswindow.windows.c_structures import ACCENT_STATE
-
-        def _resetAcrylicEffect(self, hWnd):
-            hWnd = int(hWnd)
-            self.accentPolicy.AccentState = ACCENT_STATE.ACCENT_ENABLE_TRANSPARENTGRADIENT.value
-            self.winCompAttrData.Attribute = WINDOWCOMPOSITIONATTRIB.WCA_ACCENT_POLICY.value
-            self.SetWindowCompositionAttribute(hWnd, pointer(self.winCompAttrData))
-
-        def _nativeEvent(self, eventType, message):
-            if eventType == "windows_generic_MSG":
-                msg = MSG.from_address(message.__int__())
-
-                if cfg.backgroundEffect.value != "Acrylic":
-                    return FramelessWindow.nativeEvent(self, eventType, message)
-
-                WM_ENTERSIZEMOVE = 561
-                WM_EXITSIZEMOVE = 562
-                if msg.message == WM_ENTERSIZEMOVE:
-                    self.windowEffect.resetAcrylicEffect(self.winId())
-                elif msg.message == WM_EXITSIZEMOVE:
-                    isDark = isDarkTheme() if cfg.themeMode.value == Theme.AUTO else cfg.themeMode.value == Theme.DARK
-                    self.windowEffect.setAcrylicEffect(
-                        self.winId(), "00000030" if isDark else "FFFFFF30",
-                    )
-
-            return FramelessWindow.nativeEvent(self, eventType, message)
-
-
-        WindowEffect.resetAcrylicEffect = _resetAcrylicEffect
-        MainWindow.updateFrameless = AcrylicWindow.updateFrameless
-        MainWindow.nativeEvent = _nativeEvent
