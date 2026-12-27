@@ -2,6 +2,23 @@
   <a href="README_zh.md">简体中文</a> | English
 </h4>
 
+<!-- FORK NOTICE -->
+## About This Fork
+
+This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) and is not the official upstream repository. While following upstream development, this fork maintains a small set of improvements for the Windows desktop experience.
+
+### GPU rendering
+
+On Windows, Qt Widgets uses the D3D11 RHI swap-chain presentation path so rendering runs on the GPU instead of the default GDI backing-store flush, which also fixes screen tearing. For compatibility with GPU rendering, the Windows transparent window material choices and the old animation beat aligner were removed; Settings -> Personalization no longer offers transparent background materials on Windows and the window always uses an opaque background.
+
+### Upstream synchronization
+
+This fork keeps tracking upstream fixes, features, and translations while preserving fork-specific changes. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
+
+### Automated synchronization and releases
+
+A GitHub Actions workflow checks upstream's latest stable release and `main` branch every day at 03:17 China Standard Time (UTC+8). If the latest stable release has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests; after that it builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. If the latest release is already published but upstream `main` has unmerged commits, the workflow tries to merge that branch, runs the tests, and pushes `main`. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
+
 <table>
   <thead>
     <tr>
@@ -73,23 +90,6 @@
 ##### [Documentation](https://gd.xychr.com/en/docs/) · [Watch Video](https://www.youtube.com/watch?v=QQRa8nDmNbc) · [Report Bug](https://github.com/XiaoYouChR/Ghost-Downloader-3/issues/new?template=bug_report.yml) · [Request Feature](https://github.com/XiaoYouChR/Ghost-Downloader-3/issues/new?template=feature_request.yml)
 
 </div>
-
-<!-- FORK NOTICE -->
-## About This Fork
-
-This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) and is not the official upstream repository. While following upstream development, this fork maintains a small set of improvements for the Windows desktop experience.
-
-### Fixes included
-
-- **Windows screen tearing and GPU presentation**: On Windows, Qt Widgets uses the D3D11 RHI swap-chain presentation path instead of the default GDI backing-store flush. The Windows transparent window material choices and the old animation beat aligner were removed because they are incompatible with RHI presentation. Settings -> Personalization no longer offers transparent background materials on Windows; the window always uses an opaque background.
-
-### Upstream synchronization
-
-This fork keeps tracking upstream fixes, features, and translations while preserving fork-specific changes. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
-
-### Automated synchronization and releases
-
-A GitHub Actions workflow checks upstream's latest stable release and `main` branch every day at 03:17 China Standard Time (UTC+8). If the latest stable release has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests; after that it builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. If the latest release is already published but upstream `main` has unmerged commits, the workflow tries to merge that branch, runs the tests, and pushes `main`. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
 
 <!-- FEATURES -->
 ## Features
