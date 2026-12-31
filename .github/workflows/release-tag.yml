@@ -40,7 +40,6 @@ jobs:
       build_target: all
       create_release: 'true'
       package_installer: 'true'
-      sign_artifact: 'true'
       generate_patch: 'true'
       patch_base: ''
     secrets: inherit

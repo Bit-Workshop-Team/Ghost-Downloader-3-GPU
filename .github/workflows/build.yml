@@ -23,11 +23,6 @@ on:
         required: false
         default: 'true'
         type: string
-      sign_artifact:
-        description: 'Sign Artifact'
-        required: false
-        default: 'true'
-        type: string
       generate_patch:
         description: 'Generate Patch'
         required: false
@@ -67,14 +62,6 @@ on:
           - 'false'
       package_installer:
         description: 'Package Installer (Windows)'
-        required: true
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      sign_artifact:
-        description: 'Sign Artifact'
         required: true
         default: 'true'
         type: choice
@@ -306,32 +293,6 @@ jobs:
           Expand-Archive hdiffpatch.zip -DestinationPath hdiffpatch
           Copy-Item hdiffpatch/${{ matrix.hdiff_arch }}/hpatchz.exe dist/Ghost-Downloader-3.dist/
 
-      - name: Prepare For Sign
-        if: ${{ inputs.sign_artifact == 'true' }}
-        run: |
-          mv dist/Ghost-Downloader-3.dist dist/Ghost-Downloader-3-Unsigned.dist
-
-      - name: upload-unsigned-artifact
-        if: ${{ inputs.sign_artifact == 'true' }}
-        id: upload-unsigned-artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Unsigned
-          path: dist/Ghost-Downloader-3-Unsigned.dist
-
-      - name: Sign binaries
-        if: ${{ inputs.sign_artifact == 'true' }}
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
-          project-slug: 'Ghost-Downloader-3'
-          signing-policy-slug: 'release-signing'
-          artifact-configuration-slug: 'binaries'
-          github-artifact-id: '${{ steps.upload-unsigned-artifact.outputs.artifact-id }}'
-          wait-for-completion: true
-          output-artifact-directory: 'dist/Ghost-Downloader-3.dist'
-
       - name: Download Inno Setup Translation Files
         if: ${{ inputs.create_release == 'true' || inputs.package_installer == 'true' }}
         run: uv run --no-sync python scripts/fetch_installer_languages.py
@@ -341,27 +302,6 @@ jobs:
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.8
         with:
           path: scripts/Ghost-Downloader-3.iss
-
-      - name: Upload unsigned installer
-        if: ${{ inputs.sign_artifact == 'true' && (inputs.create_release == 'true' || inputs.package_installer == 'true') }}
-        id: upload-unsigned-installer
-        uses: actions/upload-artifact@v7
-        with:
-          name: Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Installer-Unsigned
-          path: dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe
-
-      - name: Sign installer
-        if: ${{ inputs.sign_artifact == 'true' && (inputs.create_release == 'true' || inputs.package_installer == 'true') }}
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
-          project-slug: 'Ghost-Downloader-3'
-          signing-policy-slug: 'release-signing'
-          artifact-configuration-slug: 'installer'
-          github-artifact-id: '${{ steps.upload-unsigned-installer.outputs.artifact-id }}'
-          wait-for-completion: true
-          output-artifact-directory: 'dist'
 
       - name: Rename Installer
         if: ${{ inputs.create_release == 'false' && inputs.package_installer == 'true' }}
