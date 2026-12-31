@@ -55,7 +55,6 @@ on:
         type: choice
         options:
           - 'windows'
-          - 'macos'
           - 'linux'
           - 'all'
       create_release:
@@ -175,8 +174,8 @@ jobs:
             echo "No previous release, skipping patch"; exit 0
           fi
 
-          ASSET_COUNT=$(gh release view "$BASE_TAG" --json assets --jq '[.assets[].name | select(test("(Windows-x86_64\\.zip|macOS-(arm64|x86_64)\\.dmg)$"))] | length')
-          if [ "$ASSET_COUNT" != 3 ]; then
+          ASSET_COUNT=$(gh release view "$BASE_TAG" --json assets --jq '[.assets[].name | select(test("Windows-(x86_64|arm64)\\.zip$"))] | length')
+          if [ "$ASSET_COUNT" != 2 ]; then
             if [ -n "$REQUESTED" ]; then echo "::error::$BASE_TAG is missing desktop assets"; exit 1; fi
             echo "$BASE_TAG is missing desktop assets, skipping patch"; exit 0
           fi
@@ -439,245 +438,6 @@ jobs:
           path: |
             dist/Ghost-Downloader-3.dist
 
-  build-macos:
-    needs: [prepare]
-    if: ${{ inputs.build_target == 'macos' || inputs.build_target == 'all' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - architecture: arm64
-            runner: macos-26
-            openssl_workaround: 'false'
-          - architecture: x86_64
-            runner: macos-15-intel
-            openssl_workaround: 'true'
-    runs-on: ${{ matrix.runner }}
-    env:
-      SHOULD_SIGN: ${{ inputs.sign_artifact == 'true' && secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Download HDiffPatch
-        run: |
-          curl -fL "https://github.com/sisong/HDiffPatch/releases/download/v5.1.3/hdiffpatch_v5.1.3_bin_macos.zip" -o hdiffpatch.zip
-          unzip -q hdiffpatch.zip
-
-      - name: Hide problematic brew openssl libs
-        if: ${{ matrix.openssl_workaround == 'true' }}
-        run: |
-          # Homebrew curl 依赖 openssl@3 动态库且 Intel 已停止提供 bottle，仅临时移出避免 Nuitka 误链接
-          if [ -d /usr/local/Cellar/openssl@3 ]; then mv /usr/local/Cellar/openssl@3 /tmp/openssl@3-cellar; fi
-          if [ -L /usr/local/opt/openssl@3 ] || [ -e /usr/local/opt/openssl@3 ]; then mv /usr/local/opt/openssl@3 /tmp/openssl@3-opt; fi
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.0
-
-      - name: Install dependencies
-        run: |
-          uv python install 3.13
-          uv sync
-
-      - name: Build with Nuitka
-        run: |
-          echo "VERSION=${{ needs.prepare.outputs.version }}" >> "$GITHUB_ENV"
-          uv run scripts/deploy.py
-          # framework Python (setup-python) 构建缺失冻结的 stdlib 子模块（如 http.cookies），
-          # 必须确认链接的是 uv python-build-standalone 的 libpython
-          test -f "dist/Ghost-Downloader-3.app/Contents/MacOS/libpython3.13.dylib"
-          chmod +x "dist/Ghost-Downloader-3.app/Contents/MacOS/Ghost-Downloader-3"
-          rm -rf "dist/Ghost-Downloader-3.build"
-          rm -rf "dist/Ghost-Downloader-3.dist"
-          mv "dist/Ghost-Downloader-3.app" "dist/Ghost Downloader.app"
-          mv "app/assets/修复软件损坏" "dist/修复软件损坏"
-          chmod +x "dist/修复软件损坏"
-
-      - name: Build updater
-        run: |
-          cmake -B build-updater -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.architecture }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 tools/updater
-          cmake --build build-updater
-          cp build-updater/updater "dist/Ghost Downloader.app/Contents/MacOS/"
-          cp macos/hpatchz "dist/Ghost Downloader.app/Contents/MacOS/"
-          chmod +x "dist/Ghost Downloader.app/Contents/MacOS/hpatchz"
-
-      - name: Restructure bundle for signing
-        run: uv run scripts/restructure_macos_bundle.py "dist/Ghost Downloader.app"
-
-      - name: Import signing certificate
-        if: ${{ env.SHOULD_SIGN == 'true' }}
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-        run: |
-          CERT_PATH="$RUNNER_TEMP/certificate.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/signing.keychain-db"
-          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
-
-          echo "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_PATH"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: \
-            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
-
-          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
-          rm -f "$CERT_PATH"
-
-      - name: Sign app bundle
-        if: ${{ env.SHOULD_SIGN == 'true' }}
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          IDENTITY="Developer ID Application: ${{ secrets.APPLE_SIGN_NAME }} ($APPLE_TEAM_ID)"
-
-          find "dist/Ghost Downloader.app" -type f | while read -r f; do
-            if file -b "$f" | grep -q "Mach-O"; then
-              codesign --force --options runtime --timestamp \
-                --entitlements scripts/entitlements.plist \
-                --sign "$IDENTITY" "$f"
-            fi
-          done
-
-          codesign --force --options runtime --timestamp \
-            --entitlements scripts/entitlements.plist \
-            --sign "$IDENTITY" "dist/Ghost Downloader.app"
-
-          codesign --verify --deep --strict "dist/Ghost Downloader.app"
-          echo "Signing complete."
-
-      - name: Restore brew openssl libs
-        if: ${{ matrix.openssl_workaround == 'true' }}
-        run: |
-          if [ -d /tmp/openssl@3-cellar ]; then mv /tmp/openssl@3-cellar /usr/local/Cellar/openssl@3; fi
-          if [ -L /tmp/openssl@3-opt ] || [ -e /tmp/openssl@3-opt ]; then mv /tmp/openssl@3-opt /usr/local/opt/openssl@3; fi
-
-      - name: Install DMG tooling
-        run: |
-          brew list create-dmg >/dev/null 2>&1 || brew install create-dmg
-
-      - name: Create DMG
-        run: |
-          DMG_NAME="Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}.dmg"
-          DMG_SOURCE_DIR="dist/dmg-layout"
-
-          rm -rf "$DMG_SOURCE_DIR"
-          mkdir -p "$DMG_SOURCE_DIR"
-          cp -R "dist/Ghost Downloader.app" "$DMG_SOURCE_DIR/"
-          find "$DMG_SOURCE_DIR" -name ".DS_Store" -delete
-
-          create-dmg \
-            --volname "Ghost Downloader" \
-            --volicon "app/assets/logo.icns" \
-            --background "app/assets/backgroundImage-2X.png" \
-            --window-pos 200 120 \
-            --window-size 664 404 \
-            --icon-size 72 \
-            --text-size 14 \
-            --icon "Ghost Downloader.app" 190 200 \
-            --hide-extension "Ghost Downloader.app" \
-            --app-drop-link 370 200 \
-            --add-file "修复软件损坏" "dist/修复软件损坏" 610 200 \
-            --hdiutil-quiet \
-            --hdiutil-retries 10 \
-            "$DMG_NAME" \
-            "$DMG_SOURCE_DIR"
-
-      - name: Notarize DMG
-        if: ${{ env.SHOULD_SIGN == 'true' }}
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          DMG_NAME="Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}.dmg"
-          for attempt in 1 2 3; do
-            echo "Notarization attempt $attempt"
-            if xcrun notarytool submit "$DMG_NAME" \
-              --apple-id "$APPLE_ID" \
-              --password "$APPLE_APP_PASSWORD" \
-              --team-id "$APPLE_TEAM_ID" \
-              --wait --timeout 10m; then
-              break
-            fi
-            [ "$attempt" -eq 3 ] && exit 1
-            echo "Retrying in 30s..."
-            sleep 30
-          done
-          for attempt in 1 2 3; do
-            echo "Stapling attempt $attempt"
-            if xcrun stapler staple -v "$DMG_NAME"; then
-              break
-            fi
-            [ "$attempt" -eq 3 ] && exit 1
-            echo "Retrying in 30s..."
-            sleep 30
-          done
-          echo "Notarization complete."
-
-      - name: Cleanup keychain
-        if: ${{ always() && env.SHOULD_SIGN == 'true' }}
-        run: security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
-
-      - name: Generate patch
-        if: ${{ needs.prepare.outputs.patch_base != '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          chmod +x macos/hdiffz
-          BASE_VER="${{ needs.prepare.outputs.patch_base }}"
-
-          mkdir -p prev-download
-          gh release download "v$BASE_VER" -p "*macOS-${{ matrix.architecture }}.dmg" -D prev-download/
-          PREV_DMG=$(ls prev-download/*.dmg | head -1)
-
-          mkdir -p prev-mount
-          hdiutil attach "$PREV_DMG" -mountpoint prev-mount -nobrowse -quiet
-          OLD_APP=$(find prev-mount -maxdepth 1 -name "*.app" | head -1)
-
-          # Strip symlinks from both sides so hdiffz only sees real files.
-          # The updater recreates symlinks after patching (restructureBundle).
-          OLD_COPY="dist/old-for-diff"
-          NEW_COPY="dist/new-for-diff"
-          cp -a "$OLD_APP" "$OLD_COPY"
-          cp -a "dist/Ghost Downloader.app" "$NEW_COPY"
-          find "$OLD_COPY/Contents/MacOS" -type l -delete 2>/dev/null || true
-          find "$NEW_COPY/Contents/MacOS" -type l -delete 2>/dev/null || true
-
-          PATCH_FILE="patch-macOS-${{ matrix.architecture }}-${BASE_VER}-to-${{ env.VERSION }}.hdiff"
-          HDIFF_FLAGS="-f -c-lzma2"
-          # Transition: exclude old features/ to avoid corruption from hot-updated packs
-          if [ ! -d "$OLD_COPY/Contents/Resources/features" ]; then
-            HDIFF_FLAGS="$HDIFF_FLAGS -g-old#Contents/MacOS/features/"
-          fi
-          macos/hdiffz $HDIFF_FLAGS "$OLD_COPY" "$NEW_COPY" "$PATCH_FILE"
-
-          hdiutil detach prev-mount -quiet
-          rm -rf "$OLD_COPY" "$NEW_COPY"
-          echo "PATCH_FILE=$PATCH_FILE" >> "$GITHUB_ENV"
-
-      - name: Upload to release
-        if: ${{ inputs.create_release == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          FILES=("Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}.dmg")
-          if [ -n "$PATCH_FILE" ] && [ -f "$PATCH_FILE" ]; then FILES+=("$PATCH_FILE"); fi
-          gh release upload "${{ needs.prepare.outputs.tag }}" "${FILES[@]}" --clobber
-
-      - name: Upload artifacts
-        if: ${{ inputs.create_release == 'false' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}
-          path: Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}.dmg
-
   build-ubuntu:
     needs: [prepare]
     if: ${{ inputs.build_target == 'linux' || inputs.build_target == 'all' }}
@@ -936,8 +696,8 @@ jobs:
             dist/Ghost-Downloader-v${{ env.VERSION }}-Linux-${{ matrix.architecture }}.AppImage
 
   finalize:
-    needs: [prepare, build-windows, build-macos, build-ubuntu]
-    if: ${{ always() && inputs.create_release == 'true' && needs.prepare.result == 'success' && !contains(fromJSON('["failure","cancelled"]'), needs.build-windows.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-macos.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-ubuntu.result) && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-ubuntu.result == 'success') }}
+    needs: [prepare, build-windows, build-ubuntu]
+    if: ${{ always() && inputs.create_release == 'true' && needs.prepare.result == 'success' && !contains(fromJSON('["failure","cancelled"]'), needs.build-windows.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-ubuntu.result) && (needs.build-windows.result == 'success' || needs.build-ubuntu.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -961,7 +721,7 @@ jobs:
           PREV_VER: ${{ needs.prepare.outputs.patch_base }}
         run: |
           mkdir -p assets
-          gh release download "${TAG}" --repo ${{ github.repository }} -p "*.hdiff" -p "*.zip" -p "*.dmg" -p "*.tar.xz" -p "*.AppImage" -p "*.exe" -D assets/ 2>/dev/null || true
+          gh release download "${TAG}" --repo ${{ github.repository }} -p "*.hdiff" -p "*.zip" -p "*.tar.xz" -p "*.AppImage" -p "*.exe" -D assets/ 2>/dev/null || true
 
           uv run --no-project python3 << 'PYEOF'
           import hashlib, json, os
@@ -980,8 +740,6 @@ jobs:
           full_suffix = {
               "Windows-x86_64": "Windows-x86_64.zip",
               "Windows-arm64": "Windows-arm64.zip",
-              "macOS-arm64": "macOS-arm64.dmg",
-              "macOS-x86_64": "macOS-x86_64.dmg",
               "Linux-x86_64": "Linux-x86_64.tar.xz",
               "Linux-arm64": "Linux-arm64.tar.xz",
           }
