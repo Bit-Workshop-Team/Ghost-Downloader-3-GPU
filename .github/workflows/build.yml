@@ -1,6 +1,41 @@
 name: Build / Release
 
 on:
+  workflow_call:
+    inputs:
+      build_target:
+        description: 'Build Target'
+        required: false
+        default: 'all'
+        type: string
+      create_release:
+        description: 'Create Release'
+        required: false
+        default: 'true'
+        type: string
+      package_installer:
+        description: 'Package Installer (Windows)'
+        required: false
+        default: 'true'
+        type: string
+      sign_artifact:
+        description: 'Sign Artifact'
+        required: false
+        default: 'true'
+        type: string
+      generate_patch:
+        description: 'Generate Patch'
+        required: false
+        default: 'true'
+        type: string
+      patch_base:
+        description: 'Patch Base (e.g. 4.4.0, empty = previous release)'
+        required: false
+        default: ''
+        type: string
+    secrets:
+      EXTENSION_REPO_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       build_target:
@@ -55,6 +90,10 @@ on:
 permissions:
   contents: write
 
+env:
+  UPSTREAM_REPOSITORY: XiaoYouChR/Ghost-Downloader-3
+  UPSTREAM_BRANCH: main
+
 jobs:
   test:
     permissions:
@@ -75,6 +114,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Fetch upstream for changelog
+        if: ${{ inputs.create_release == 'true' }}
+        run: |
+          git fetch --tags origin
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPOSITORY}.git" \
+            "+refs/heads/${UPSTREAM_BRANCH}:refs/fork-upstream/branch/${UPSTREAM_BRANCH}"
+
       - name: Read version
         id: version
         run: |
@@ -84,7 +130,7 @@ jobs:
 
       - name: Find previous release
         id: previous
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.version.outputs.version }}
@@ -95,10 +141,10 @@ jobs:
 
       - name: Resolve patch base
         id: patch_base
-        if: ${{ github.event.inputs.create_release == 'true' && github.event.inputs.generate_patch == 'true' }}
+        if: ${{ inputs.create_release == 'true' && inputs.generate_patch == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ github.event.inputs.patch_base }}
+          REQUESTED: ${{ inputs.patch_base }}
           PREV_TAG: ${{ steps.previous.outputs.tag }}
         run: |
           if [ -n "$REQUESTED" ]; then
@@ -118,41 +164,38 @@ jobs:
           echo "patch_base=${BASE_TAG#v}" >> "$GITHUB_OUTPUT"
           echo "PATCH_BASE=${BASE_TAG#v}"
 
-      - name: Create tag and release
-        if: ${{ github.event.inputs.create_release == 'true' }}
+      - name: Create release
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          PREV_TAG: ${{ steps.previous.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           TAG="v$VERSION"
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
-            git tag "$TAG"
-            git push origin "$TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists"
+            exit 0
           fi
 
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            PREV_TAG="${{ steps.previous.outputs.tag }}"
-            BODY=""
-            if [ -n "$PREV_TAG" ]; then
-              BODY="**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${TAG}"
-            fi
-            PRERELEASE_FLAG=""
-            if [[ "$VERSION" == *-* ]]; then
-              PRERELEASE_FLAG="--prerelease"
-            fi
-            gh release create "$TAG" --title "$TAG" --notes "$BODY" --latest $PRERELEASE_FLAG
+          ARGS=(--tag "$TAG" --repository "$GITHUB_REPOSITORY" --exclude-ref "refs/fork-upstream/branch/${UPSTREAM_BRANCH}")
+          if [ -n "$PREV_TAG" ]; then
+            ARGS+=(--previous-tag "$PREV_TAG")
           fi
+          python3 scripts/release_notes.py "${ARGS[@]}" > release-notes.md
+
+          PRERELEASE_FLAG=""
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+          gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "$TAG" --notes-file release-notes.md --latest $PRERELEASE_FLAG
 
   build-windows:
     needs: [prepare]
     permissions:
       actions: read
       contents: write
-    if: ${{ github.event.inputs.build_target == 'windows' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'windows' || inputs.build_target == 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -246,12 +289,12 @@ jobs:
           Copy-Item hdiffpatch/${{ matrix.hdiff_arch }}/hpatchz.exe dist/Ghost-Downloader-3.dist/
 
       - name: Prepare For Sign
-        if: ${{ github.event.inputs.sign_artifact == 'true' }}
+        if: ${{ inputs.sign_artifact == 'true' }}
         run: |
           mv dist/Ghost-Downloader-3.dist dist/Ghost-Downloader-3-Unsigned.dist
 
       - name: upload-unsigned-artifact
-        if: ${{ github.event.inputs.sign_artifact == 'true' }}
+        if: ${{ inputs.sign_artifact == 'true' }}
         id: upload-unsigned-artifact
         uses: actions/upload-artifact@v7
         with:
@@ -259,7 +302,7 @@ jobs:
           path: dist/Ghost-Downloader-3-Unsigned.dist
 
       - name: Sign binaries
-        if: ${{ github.event.inputs.sign_artifact == 'true' }}
+        if: ${{ inputs.sign_artifact == 'true' }}
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
@@ -272,17 +315,17 @@ jobs:
           output-artifact-directory: 'dist/Ghost-Downloader-3.dist'
 
       - name: Download Inno Setup Translation Files
-        if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
+        if: ${{ inputs.create_release == 'true' || inputs.package_installer == 'true' }}
         run: uv run --no-sync python scripts/fetch_installer_languages.py
 
       - name: Build Installer
-        if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
+        if: ${{ inputs.create_release == 'true' || inputs.package_installer == 'true' }}
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.8
         with:
           path: scripts/Ghost-Downloader-3.iss
 
       - name: Upload unsigned installer
-        if: ${{ github.event.inputs.sign_artifact == 'true' && (github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true') }}
+        if: ${{ inputs.sign_artifact == 'true' && (inputs.create_release == 'true' || inputs.package_installer == 'true') }}
         id: upload-unsigned-installer
         uses: actions/upload-artifact@v7
         with:
@@ -290,7 +333,7 @@ jobs:
           path: dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe
 
       - name: Sign installer
-        if: ${{ github.event.inputs.sign_artifact == 'true' && (github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true') }}
+        if: ${{ inputs.sign_artifact == 'true' && (inputs.create_release == 'true' || inputs.package_installer == 'true') }}
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
@@ -303,20 +346,20 @@ jobs:
           output-artifact-directory: 'dist'
 
       - name: Rename Installer
-        if: ${{ github.event.inputs.create_release == 'false' && github.event.inputs.package_installer == 'true' }}
+        if: ${{ inputs.create_release == 'false' && inputs.package_installer == 'true' }}
         shell: pwsh
         run: |
           mv dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-Setup.exe dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
 
       - name: Upload Installer
-        if: ${{ github.event.inputs.create_release == 'false' && github.event.inputs.package_installer == 'true' }}
+        if: ${{ inputs.create_release == 'false' && inputs.package_installer == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup
           path: dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe
 
       - name: Package release files
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         shell: pwsh
         run: |
           Push-Location dist/Ghost-Downloader-3.dist
@@ -357,7 +400,7 @@ jobs:
           echo "PATCH_FILE=$patchFile" >> $env:GITHUB_ENV
 
       - name: Upload to release
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -370,7 +413,7 @@ jobs:
           gh release upload "v${{ env.VERSION }}" @files --clobber
 
       - name: Upload artifacts
-        if: ${{ github.event.inputs.create_release == 'false' }}
+        if: ${{ inputs.create_release == 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}
@@ -379,7 +422,7 @@ jobs:
 
   build-macos:
     needs: [prepare]
-    if: ${{ github.event.inputs.build_target == 'macos' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'macos' || inputs.build_target == 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -392,7 +435,7 @@ jobs:
             openssl_workaround: 'true'
     runs-on: ${{ matrix.runner }}
     env:
-      SHOULD_SIGN: ${{ github.event.inputs.sign_artifact == 'true' && secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
+      SHOULD_SIGN: ${{ inputs.sign_artifact == 'true' && secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -601,7 +644,7 @@ jobs:
           echo "PATCH_FILE=$PATCH_FILE" >> "$GITHUB_ENV"
 
       - name: Upload to release
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -610,7 +653,7 @@ jobs:
           gh release upload "v${{ env.VERSION }}" "${FILES[@]}" --clobber
 
       - name: Upload artifacts
-        if: ${{ github.event.inputs.create_release == 'false' }}
+        if: ${{ inputs.create_release == 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}
@@ -618,7 +661,7 @@ jobs:
 
   build-ubuntu:
     needs: [prepare]
-    if: ${{ github.event.inputs.build_target == 'linux' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'linux' || inputs.build_target == 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -824,7 +867,7 @@ jobs:
           cp "hdiffpatch/${{ matrix.hdiff_arch }}/hpatchz" dist/Ghost-Downloader-3.dist/
 
       - name: Tar the contents of Ghost-Downloader
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         run: |
           cp app/assets/logo.png dist/Ghost-Downloader-3.dist/logo.png
           TAR_FILE="Ghost-Downloader-v${{ env.VERSION }}-Linux-${{ matrix.architecture }}.tar.xz"
@@ -853,7 +896,7 @@ jobs:
           echo "PATCH_FILE=$PATCH_FILE" >> "$GITHUB_ENV"
 
       - name: Upload to release
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -865,7 +908,7 @@ jobs:
           gh release upload "v${{ env.VERSION }}" "${FILES[@]}" --clobber
 
       - name: Upload artifacts
-        if: ${{ github.event.inputs.create_release == 'false' }}
+        if: ${{ inputs.create_release == 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Downloader-v${{ env.VERSION }}-Linux-${{ matrix.architecture }}
@@ -874,7 +917,7 @@ jobs:
             dist/Ghost-Downloader-v${{ env.VERSION }}-Linux-${{ matrix.architecture }}.AppImage
 
   android-libtorrent:
-    if: ${{ github.event.inputs.build_target == 'android' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'android' || inputs.build_target == 'all' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -910,7 +953,7 @@ jobs:
           path: android/build-scripts/dist/libtorrent-*.whl
 
   android-wreq:
-    if: ${{ github.event.inputs.build_target == 'android' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'android' || inputs.build_target == 'all' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -932,7 +975,7 @@ jobs:
           path: android/build-scripts/dist/wreq-*.whl
 
   android-kelpie:
-    if: ${{ github.event.inputs.build_target == 'android' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'android' || inputs.build_target == 'all' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -958,7 +1001,7 @@ jobs:
           path: android/app/src/main/jniLibs/arm64-v8a/libkelpie.so
 
   android-native-libs:
-    if: ${{ github.event.inputs.build_target == 'android' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'android' || inputs.build_target == 'all' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -974,7 +1017,7 @@ jobs:
 
   build-android:
     needs: [prepare, android-libtorrent, android-wreq, android-kelpie, android-native-libs]
-    if: ${{ github.event.inputs.build_target == 'android' || github.event.inputs.build_target == 'all' }}
+    if: ${{ inputs.build_target == 'android' || inputs.build_target == 'all' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -1079,7 +1122,7 @@ jobs:
           echo "PATCH_FILE=$PATCH_FILE" >> "$GITHUB_ENV"
 
       - name: Upload to release
-        if: ${{ github.event.inputs.create_release == 'true' }}
+        if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1088,7 +1131,7 @@ jobs:
           gh release upload "v${{ needs.prepare.outputs.version }}" "${FILES[@]}" --clobber
 
       - name: Upload APK artifact
-        if: ${{ github.event.inputs.create_release == 'false' }}
+        if: ${{ inputs.create_release == 'false' }}
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Downloader-v${{ needs.prepare.outputs.version }}-Android-arm64-v8a
@@ -1097,7 +1140,7 @@ jobs:
 
   finalize:
     needs: [prepare, build-windows, build-macos, build-ubuntu, build-android]
-    if: ${{ always() && github.event.inputs.create_release == 'true' && needs.prepare.result == 'success' && !contains(fromJSON('["failure","cancelled"]'), needs.build-windows.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-macos.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-ubuntu.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-android.result) && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-ubuntu.result == 'success' || needs.build-android.result == 'success') }}
+    if: ${{ always() && inputs.create_release == 'true' && needs.prepare.result == 'success' && !contains(fromJSON('["failure","cancelled"]'), needs.build-windows.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-macos.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-ubuntu.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-android.result) && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-ubuntu.result == 'success' || needs.build-android.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -1281,4 +1324,3 @@ jobs:
             cat failed.txt
             exit 1
           fi
-
