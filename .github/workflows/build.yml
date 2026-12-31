@@ -3,6 +3,11 @@ name: Build / Release
 on:
   workflow_call:
     inputs:
+      tag:
+        description: 'Release Tag (empty = vVERSION)'
+        required: false
+        default: ''
+        type: string
       build_target:
         description: 'Build Target'
         required: false
@@ -38,6 +43,11 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      tag:
+        description: 'Release Tag (empty = v<version>)'
+        required: false
+        default: ''
+        type: string
       build_target:
         description: 'Build Target'
         required: true
@@ -106,6 +116,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.release_tag.outputs.tag }}
       patch_base: ${{ steps.patch_base.outputs.patch_base }}
     steps:
       - name: Checkout
@@ -127,12 +138,22 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "VERSION=$VERSION"
 
+      - name: Resolve release tag
+        id: release_tag
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG="${REQUESTED_TAG:-v${VERSION}}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG=$TAG"
+
       - name: Find previous release
         id: previous
         if: ${{ inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.version.outputs.version }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
         run: |
           PREV_TAG=$(gh release list --json tagName --jq "[.[].tagName | select(. != \"$TAG\")][0] // empty")
           echo "tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
@@ -168,10 +189,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREV_TAG: ${{ steps.previous.outputs.tag }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          TAG="v$VERSION"
-
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists"
             exit 0
@@ -409,7 +429,7 @@ jobs:
             "dist/Ghost-Downloader-v${{ env.VERSION }}-Windows-${{ matrix.architecture }}-Setup.exe"
           )
           if ($env:PATCH_FILE -and (Test-Path $env:PATCH_FILE)) { $files += $env:PATCH_FILE }
-          gh release upload "v${{ env.VERSION }}" @files --clobber
+          gh release upload "${{ needs.prepare.outputs.tag }}" @files --clobber
 
       - name: Upload artifacts
         if: ${{ inputs.create_release == 'false' }}
@@ -649,7 +669,7 @@ jobs:
         run: |
           FILES=("Ghost-Downloader-v${{ env.VERSION }}-macOS-${{ matrix.architecture }}.dmg")
           if [ -n "$PATCH_FILE" ] && [ -f "$PATCH_FILE" ]; then FILES+=("$PATCH_FILE"); fi
-          gh release upload "v${{ env.VERSION }}" "${FILES[@]}" --clobber
+          gh release upload "${{ needs.prepare.outputs.tag }}" "${FILES[@]}" --clobber
 
       - name: Upload artifacts
         if: ${{ inputs.create_release == 'false' }}
@@ -904,7 +924,7 @@ jobs:
             "dist/Ghost-Downloader-v${{ env.VERSION }}-Linux-${{ matrix.architecture }}.AppImage"
           )
           if [ -n "${PATCH_FILE:-}" ] && [ -f "$PATCH_FILE" ]; then FILES+=("$PATCH_FILE"); fi
-          gh release upload "v${{ env.VERSION }}" "${FILES[@]}" --clobber
+          gh release upload "${{ needs.prepare.outputs.tag }}" "${FILES[@]}" --clobber
 
       - name: Upload artifacts
         if: ${{ inputs.create_release == 'false' }}
@@ -936,11 +956,12 @@ jobs:
       - name: Generate versions.json
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           PREV_VER: ${{ needs.prepare.outputs.patch_base }}
         run: |
           mkdir -p assets
-          gh release download "v${VERSION}" --repo ${{ github.repository }} -p "*.hdiff" -p "*.zip" -p "*.dmg" -p "*.tar.xz" -p "*.AppImage" -p "*.exe" -D assets/ 2>/dev/null || true
+          gh release download "${TAG}" --repo ${{ github.repository }} -p "*.hdiff" -p "*.zip" -p "*.dmg" -p "*.tar.xz" -p "*.AppImage" -p "*.exe" -D assets/ 2>/dev/null || true
 
           uv run --no-project python3 << 'PYEOF'
           import hashlib, json, os
@@ -993,12 +1014,12 @@ jobs:
 
       - name: Commit versions.json
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add versions.json dist/packs/
-          git diff --staged --quiet || git commit -m "chore: update versions.json for v${VERSION} [skip ci]"
+          git diff --staged --quiet || git commit -m "chore: update versions.json for ${TAG} [skip ci]"
           git pull --rebase
           git push
 
@@ -1006,10 +1027,10 @@ jobs:
         continue-on-error: true
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           if [ -z "$CNB_TOKEN" ]; then echo "No CNB_TOKEN, skipping"; exit 0; fi
-          git fetch origin tag "v${VERSION}"
+          git fetch origin tag "$TAG"
           REMOTE="https://cnb:${CNB_TOKEN}@cnb.cool/XiaoYouChR/Ghost-Downloader-3"
           git push "$REMOTE" main 2>&1 | sed "s/${CNB_TOKEN}/****/g" || true
 
@@ -1027,24 +1048,24 @@ jobs:
         continue-on-error: true
         env:
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
-          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           if [ -z "$GITCODE_TOKEN" ]; then echo "No GITCODE_TOKEN, skipping"; exit 0; fi
-          git fetch origin tag "v${VERSION}"
+          git fetch origin tag "$TAG"
           REMOTE="https://XiaoYouChR:${GITCODE_TOKEN}@gitcode.com/XiaoYouChR/Ghost-Downloader-3.git"
-          git push "$REMOTE" main "v${VERSION}" 2>&1 | sed "s/${GITCODE_TOKEN}/****/g" || true
+          git push "$REMOTE" main "$TAG" 2>&1 | sed "s/${GITCODE_TOKEN}/****/g" || true
 
       - name: Mirror release to GitCode
         continue-on-error: true
         env:
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           if [ -z "$GITCODE_TOKEN" ]; then echo "No GITCODE_TOKEN, skipping mirror"; exit 0; fi
 
           API="https://api.gitcode.com/api/v5"
           REPO="XiaoYouChR/Ghost-Downloader-3"
-          TAG="v${VERSION}"
           AUTH="access_token=${GITCODE_TOKEN}"
 
           curl -fsS -X POST "${API}/repos/${REPO}/releases?${AUTH}" \
