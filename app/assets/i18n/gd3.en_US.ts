@@ -4849,6 +4849,18 @@ Data will be copied to new location and the app will then exit. Please manually 
       <source>选择导出路径</source>
       <translation>Select Export Path</translation>
     </message>
+    <message>
+      <source>渲染后端</source>
+      <translation>Render Backend</translation>
+    </message>
+    <message>
+      <source>选择界面渲染使用的图形后端，重启后生效</source>
+      <translation>Choose the graphics backend used for interface rendering; restart to apply</translation>
+    </message>
+    <message>
+      <source>自动（推荐）</source>
+      <translation>Auto (Recommended)</translation>
+    </message>
   </context>
   <context>
     <name>Shutdown</name>

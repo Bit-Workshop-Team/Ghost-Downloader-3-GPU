@@ -1,4 +1,12 @@
 {
   "description": "Fork-owned translations for source strings added by this fork; reapplied after syncing upstream.",
-  "translations": {}
+  "translations": {
+    "en_US": {
+      "SettingPage": {
+        "渲染后端": "Render Backend",
+        "自动（推荐）": "Auto (Recommended)",
+        "选择界面渲染使用的图形后端，重启后生效": "Choose the graphics backend used for interface rendering; restart to apply"
+      }
+    }
+  }
 }

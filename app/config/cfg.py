@@ -26,6 +26,7 @@ from qfluentwidgets import (
 )
 
 from app.platform.android import IS_ANDROID
+from app.platform.rendering import AUTO_BACKEND, renderBackendOptions
 from app.platform.proxy import loadSystemProxies
 
 BASE_HEADERS = {
@@ -294,6 +295,12 @@ class Config(QConfig):
             OptionsValidator(["Acrylic", "None"]),
         )
     dpiScale = RangeConfigItem("Personalization", "DpiScale", 0, RangeValidator(0, 5), restart=True)
+    renderBackend = OptionsConfigItem(
+        "Personalization", "RenderBackend",
+        AUTO_BACKEND,
+        OptionsValidator(renderBackendOptions()),
+        restart=True,
+    )
     if sys.platform == "darwin":
         shouldShowDockIcon = ConfigItem("Personalization", "ShowDockIcon", True, BoolValidator())
         shouldShowDockSpeed = ConfigItem("Personalization", "ShowDockSpeed", True, BoolValidator())

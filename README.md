@@ -9,7 +9,7 @@ This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloa
 
 ### GPU rendering
 
-On Windows, Qt Widgets uses the D3D11 RHI swap-chain presentation path so rendering runs on the GPU instead of the default GDI backing-store flush, which also fixes screen tearing. For compatibility with GPU rendering, the Windows transparent window material choices and the old animation beat aligner were removed; Settings -> Personalization no longer offers transparent background materials on Windows and the window always uses an opaque background.
+GPU rendering for Qt Widgets is enabled on Windows, Linux, and macOS. Under Settings -> Personalization -> Render backend you can choose Auto (Recommended) or manually select a backend supported by your system. Auto picks the best available backend by platform and hardware support in the order D3D12 > D3D11 > OpenGL > Vulkan (OpenGL > Vulkan on Linux and Metal > OpenGL on macOS). The default is Auto, and changes take effect after a restart. GPU rendering replaces the default CPU backing-store flush and also fixes screen tearing on Windows. For compatibility with GPU rendering, the Windows transparent window material choices and the old animation beat aligner were removed; Settings -> Personalization no longer offers transparent background materials on Windows and the window always uses an opaque background.
 
 ### Upstream synchronization
 

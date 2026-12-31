@@ -17,6 +17,7 @@ from app.view.components.scroll_area import FastScrollArea, PAGE_MARGIN
 from app.config.cfg import NoticeStyle, canShowPopup, cfg
 from app.i18n import toLanguageText, toLocalizedError
 from app.models.task import toTaskError
+from app.platform.rendering import AUTO_BACKEND, renderBackendLabel
 from app.services.port_listener import ListenStatus
 from app.config.constants import (
     AUTHOR, AUTHOR_URL, CHROME_WEBSTORE_URL, EDGE_ADDONS_URL,
@@ -347,6 +348,15 @@ class SettingPage(QWidget):
             ComboBoxSettingCard(cfg.themeMode, FluentIcon.BRUSH, self.tr("应用主题"),
                                 self.tr("更改应用程序的外观"),
                                 texts=[self.tr("浅色"), self.tr("深色"), self.tr("跟随系统设置")]),
+            ComboBoxSettingCard(
+                cfg.renderBackend, FluentIcon.PALETTE,
+                self.tr("渲染后端"),
+                self.tr("选择界面渲染使用的图形后端，重启后生效"),
+                texts=[
+                    self.tr("自动（推荐）") if backend == AUTO_BACKEND else renderBackendLabel(backend)
+                    for backend in cfg.renderBackend.options
+                ],
+            ),
         ]
         if sys.platform == "darwin":
             personalCards.append(

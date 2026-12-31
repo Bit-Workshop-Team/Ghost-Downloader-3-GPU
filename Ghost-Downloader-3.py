@@ -30,12 +30,12 @@ def setupEnvironment() -> None:
     from app.config.cfg import cfg
     from app.config.constants import VERSION
     from app.platform.hidden_subprocess import setupHiddenSubprocess
+    from app.platform.rendering import applyRenderBackend
     from qfluentwidgets import qconfig
 
+    qconfig.load(f"{APP_DATA_DIR}/UserConfig.json", cfg)
+    applyRenderBackend(cfg.renderBackend.value)
     if sys.platform == "win32":
-        # 试验：让 Qt Widgets 走 D3D11 RHI 交换链呈现，默认路径仍是 GDI BitBlt
-        os.environ.setdefault("QT_WIDGETS_RHI", "1")
-        os.environ.setdefault("QT_WIDGETS_RHI_BACKEND", "d3d11")
         setupHiddenSubprocess()
 
     from app.view.qfw_patch import (
@@ -47,7 +47,6 @@ def setupEnvironment() -> None:
         patchWindowsFrameless()
     elif sys.platform == "darwin":
         patchMacFrameless()
-    qconfig.load(f"{APP_DATA_DIR}/UserConfig.json", cfg)
 
     if cfg.dpiScale.value != 0:
         os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "0"

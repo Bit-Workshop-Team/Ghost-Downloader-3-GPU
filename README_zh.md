@@ -9,7 +9,7 @@
 
 ### GPU 渲染
 
-Windows 上启用 Qt Widgets 的 D3D11 RHI 交换链呈现，用 GPU 渲染替代默认的 GDI 后备存储刷新，顺带修复了画面撕裂问题。为兼容 GPU 渲染，移除了 Windows 窗口透明材质选项及原有的动画节拍对齐逻辑；设置 -> 个性化 中不再提供 Windows 窗口背景透明材质选择，窗口固定使用不透明背景。
+Windows、Linux 与 macOS 上均启用 Qt Widgets 的 GPU 渲染，可在 设置 -> 个性化 -> 渲染后端 中选择“自动（推荐）”或手动指定系统支持的后端。自动模式会按系统和硬件支持情况依次选择 D3D12 > D3D11 > OpenGL > Vulkan（Linux 为 OpenGL > Vulkan，macOS 为 Metal > OpenGL），默认使用自动模式，切换后需重启生效。GPU 渲染替代默认的 CPU 后备存储刷新，并顺带修复了 Windows 上的画面撕裂问题。为兼容 GPU 渲染，Windows 上移除了窗口透明材质选项及原有的动画节拍对齐逻辑；设置 -> 个性化 中不再提供 Windows 窗口背景透明材质选择，窗口固定使用不透明背景。
 
 ### 上游同步
 
