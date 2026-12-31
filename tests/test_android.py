@@ -31,6 +31,7 @@ DESKTOP_ONLY = {
     ("Personalization", "BackgroundEffect"),
     ("Personalization", "DpiScale"),
     ("Personalization", "Language"),
+    ("Personalization", "RenderBackend"),
     ("Personalization", "ShowDockIcon"),
     ("Personalization", "ShowDockSpeed"),
     ("Personalization", "ShowMenuBarSpeed"),

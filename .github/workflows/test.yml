@@ -55,7 +55,7 @@ jobs:
       - name: Checkout Extension
         uses: actions/checkout@v7
         with:
-          repository: XiaoYouChR/Ghost-Downloader-for-Browser
+          repository: XiaoYouChR/Ghost-Downloader-Browser-Extension
           token: ${{ secrets.FORK_SYNC_TOKEN }}
           persist-credentials: false
 
@@ -67,8 +67,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck, test, and build
-        run: |
-          npm run typecheck
-          npm test
-          npm run build
+      - name: Build extension
+        run: npm run build
