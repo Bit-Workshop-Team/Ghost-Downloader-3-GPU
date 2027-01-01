@@ -2,7 +2,19 @@ name: Test
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Checkout ref (empty = current ref)'
+        required: false
+        default: ''
+        type: string
   workflow_call:
+    inputs:
+      ref:
+        description: 'Checkout ref (empty = caller ref)'
+        required: false
+        default: ''
+        type: string
     secrets:
       FORK_SYNC_TOKEN:
         required: true
@@ -25,6 +37,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
 
       - name: Set up uv

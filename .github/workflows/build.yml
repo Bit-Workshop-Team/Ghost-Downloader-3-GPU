@@ -8,6 +8,16 @@ on:
         required: false
         default: ''
         type: string
+      ref:
+        description: 'Checkout ref (empty = caller ref)'
+        required: false
+        default: ''
+        type: string
+      upstream_tag:
+        description: 'Upstream release tag synced into this release (optional)'
+        required: false
+        default: ''
+        type: string
       build_target:
         description: 'Build Target'
         required: false
@@ -36,10 +46,24 @@ on:
     secrets:
       FORK_SYNC_TOKEN:
         required: false
+      CNB_TOKEN:
+        required: false
+      GITCODE_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
         description: 'Release Tag (empty = v<version>)'
+        required: false
+        default: ''
+        type: string
+      ref:
+        description: 'Checkout ref (empty = current ref)'
+        required: false
+        default: ''
+        type: string
+      upstream_tag:
+        description: 'Upstream release tag synced into this release (optional)'
         required: false
         default: ''
         type: string
@@ -94,6 +118,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ inputs.ref || github.ref }}
     secrets:
       FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
 
@@ -108,6 +134,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
       - name: Fetch upstream for changelog
@@ -177,6 +204,7 @@ jobs:
           PREV_TAG: ${{ steps.previous.outputs.tag }}
           TAG: ${{ steps.release_tag.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists"
@@ -187,7 +215,20 @@ jobs:
           if [ -n "$PREV_TAG" ]; then
             ARGS+=(--previous-tag "$PREV_TAG")
           fi
-          python3 scripts/release_notes.py "${ARGS[@]}" > release-notes.md
+          if [ -n "$UPSTREAM_TAG" ]; then
+            cat > release-notes.md <<EOF
+          **本发行版由 fork 自动同步上游 [${UPSTREAM_REPOSITORY}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}) 的正式发行版 [${UPSTREAM_TAG}](${GITHUB_SERVER_URL}/${UPSTREAM_REPOSITORY}/releases/tag/${UPSTREAM_TAG}) 后构建。**
+
+          包含本分支的 Windows GPU 呈现修复，以及上游 ${UPSTREAM_TAG} 的全部更新。完整的上游更新内容请查看上游发行说明。
+
+          - Windows x86_64 / arm64 安装包（Inno Setup）与便携压缩包
+          - Linux x86_64 / arm64 便携压缩包与 AppImage
+          - 本自动构建未进行代码签名，Windows 可能显示 SmartScreen 提示
+          - 校验值见仓库 main 分支的 versions.json
+
+          EOF
+          fi
+          python3 scripts/release_notes.py "${ARGS[@]}" >> release-notes.md
 
           PRERELEASE_FLAG=""
           if [[ "$VERSION" == *-* ]]; then
@@ -220,6 +261,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
       - name: Set up uv
@@ -398,6 +440,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
       - name: Set up uv
@@ -640,8 +683,10 @@ jobs:
     if: ${{ always() && inputs.create_release == 'true' && needs.prepare.result == 'success' && !contains(fromJSON('["failure","cancelled"]'), needs.build-windows.result) && !contains(fromJSON('["failure","cancelled"]'), needs.build-ubuntu.result) && (needs.build-windows.result == 'success' || needs.build-ubuntu.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout fork main
+        uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || (github.ref_type == 'tag' && 'main' || github.ref) }}
           fetch-depth: 0
 
       - name: Set up uv
@@ -718,8 +763,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add versions.json dist/packs/
           git diff --staged --quiet || git commit -m "chore: update versions.json for ${TAG} [skip ci]"
-          git pull --rebase
-          git push
+          git pull --rebase origin main
+          git push origin HEAD:main
 
       - name: Push to CNB
         continue-on-error: true
