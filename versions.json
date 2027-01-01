@@ -1,27 +1,52 @@
 {
   "app": {
     "version": "4.7.3",
-    "patches": {},
+    "patches": {
+      "Windows-x86_64": {
+        "from": "4.7.3",
+        "file": "patch-Windows-x86_64-4.7.3-to-4.7.3.hdiff",
+        "sha256": "47fbb376de0c6e22d7a32ce89f355e3b63ccbb79bc6677f42fe79913d2ef0b0e",
+        "size": 615390
+      },
+      "Windows-arm64": {
+        "from": "4.7.3",
+        "file": "patch-Windows-arm64-4.7.3-to-4.7.3.hdiff",
+        "sha256": "72d077276574a41496c55ef1604cceda449d00d21a7428966d3c79d919124e06",
+        "size": 363897
+      },
+      "Linux-x86_64": {
+        "from": "4.7.3",
+        "file": "patch-Linux-x86_64-4.7.3-to-4.7.3.hdiff",
+        "sha256": "bdc31e4a54da49679a6e4d928b1e2deb49e96af7ad23fe0ef4a1e93b89f0c3d4",
+        "size": 796122
+      },
+      "Linux-arm64": {
+        "from": "4.7.3",
+        "file": "patch-Linux-arm64-4.7.3-to-4.7.3.hdiff",
+        "sha256": "016c75f5b8af3a09f14ed2ae841a80185f7b89eab7bc3904e99cf29093a24c6d",
+        "size": 841941
+      }
+    },
     "full": {
       "Windows-x86_64": {
         "file": "Ghost-Downloader-v4.7.3-Windows-x86_64.zip",
-        "sha256": "8239286c15555bccc8d807e42d519550eee730163d6badbb1520d9ad58db3dba",
-        "size": 40432134
+        "sha256": "297eadca810600634145217c3b21f75838eed4289858f94bb8129eaa1230f97b",
+        "size": 40432183
       },
       "Windows-arm64": {
         "file": "Ghost-Downloader-v4.7.3-Windows-arm64.zip",
-        "sha256": "17c947880386cd23e7853c7e56d6d522f9c769e589ad7efbce559df8c574f5b8",
-        "size": 34779542
+        "sha256": "85253fc8ec7f98d7970dc2ae12a7c8dab8e1bd31923555a165f1c90688fd3fd2",
+        "size": 34780501
       },
       "Linux-x86_64": {
         "file": "Ghost-Downloader-v4.7.3-Linux-x86_64.tar.xz",
-        "sha256": "2388649a4df6d160a5d3f0578124872f22b821c3b16efe6b9db8c517e1a3a77e",
-        "size": 62065484
+        "sha256": "fa57550565d23689bce3a0c7ba76e46e8617a353b961533873c20956865aa554",
+        "size": 62072012
       },
       "Linux-arm64": {
         "file": "Ghost-Downloader-v4.7.3-Linux-arm64.tar.xz",
-        "sha256": "c3fb976bf55ecfd7076ec5e89f84ce2a6da32ed7debd22028cd6f427d8a3adc7",
-        "size": 57743852
+        "sha256": "4b1ea8e358f825f5e75abc02d86f1df736c584fd213eb469fa16c7d37f261817",
+        "size": 57747352
       }
     }
   },
