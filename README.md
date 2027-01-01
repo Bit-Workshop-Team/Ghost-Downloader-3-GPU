@@ -3,21 +3,13 @@
 </h4>
 
 <!-- FORK NOTICE -->
+
+> [!IMPORTANT]
+> This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) and is not the official upstream repository.
+
 ## About This Fork
 
-This repository is an independently maintained fork of [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) and is not the official upstream repository. While following upstream development, this fork maintains a small set of improvements for the Windows desktop experience.
-
-### GPU rendering
-
-GPU rendering for Qt Widgets is enabled on Windows, Linux, and macOS. Under Settings -> Personalization -> Render backend you can choose Auto (Recommended) or manually select a backend supported by your system. Auto picks the best available backend by platform and hardware support in the order D3D12 > D3D11 > OpenGL > Vulkan (OpenGL > Vulkan on Linux and Metal > OpenGL on macOS). The default is Auto, and changes take effect after a restart. GPU rendering replaces the default CPU backing-store flush and also fixes screen tearing on Windows. For compatibility with GPU rendering, the Windows transparent window material choices and the old animation beat aligner were removed; Settings -> Personalization no longer offers transparent background materials on Windows and the window always uses an opaque background.
-
-### Upstream synchronization
-
-This fork keeps tracking upstream fixes, features, and translations while preserving fork-specific changes. If upstream ships an equivalent or better implementation, this fork will prefer adopting the upstream solution. Please report issues unrelated to this fork upstream first.
-
-### Automated synchronization and releases
-
-A GitHub Actions workflow checks upstream's latest stable release and `main` branch every day at 03:17 China Standard Time (UTC+8). If the latest stable release has not been published in this repository, the workflow merges the matching upstream tag, regenerates translations and Qt resources, and runs the tests; after that it builds Windows x86_64 and arm64 installers and archives, updates the version manifest, and publishes a release in this repository. If the latest release is already published but upstream `main` has unmerged commits, the workflow tries to merge that branch, runs the tests, and pushes `main`. Only rebuildable conflicts in translation tables, compiled `.qm` files, and `resources.rcc` are resolved automatically; any other conflict aborts synchronization and leaves `main` unchanged. Windows builds update themselves from this fork's releases, while other platforms continue to follow upstream.
+This fork enables experimental GPU rendering for Qt Widgets. It automatically selects a supported rendering backend based on the operating system and hardware support. Window transparency material options have been removed for compatibility with GPU rendering.
 
 <table>
   <thead>

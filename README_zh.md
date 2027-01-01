@@ -3,21 +3,13 @@
 </h4>
 
 <!-- FORK NOTICE -->
+
+> [!IMPORTANT]
+> 本仓库是 [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) 的独立维护分支，不是上游官方仓库。
+
 ## 分支说明
 
-本仓库是 [XiaoYouChR/Ghost-Downloader-3](https://github.com/XiaoYouChR/Ghost-Downloader-3) 的独立维护分支，不是上游官方仓库。本分支在跟进上游功能的同时，会维护少量针对 Windows 桌面端使用体验的改进。
-
-### GPU 渲染
-
-Windows、Linux 与 macOS 上均启用 Qt Widgets 的 GPU 渲染，可在 设置 -> 个性化 -> 渲染后端 中选择“自动（推荐）”或手动指定系统支持的后端。自动模式会按系统和硬件支持情况依次选择 D3D12 > D3D11 > OpenGL > Vulkan（Linux 为 OpenGL > Vulkan，macOS 为 Metal > OpenGL），默认使用自动模式，切换后需重启生效。GPU 渲染替代默认的 CPU 后备存储刷新，并顺带修复了 Windows 上的画面撕裂问题。为兼容 GPU 渲染，Windows 上移除了窗口透明材质选项及原有的动画节拍对齐逻辑；设置 -> 个性化 中不再提供 Windows 窗口背景透明材质选择，窗口固定使用不透明背景。
-
-### 上游同步
-
-本分支会持续跟进上游的修复、功能与翻译，同时保留本分支特有的改动。如果上游已经提供等价或更好的实现，本分支会优先采用上游方案。与 fork 无关的问题请优先向上游仓库反馈。
-
-### 自动同步与发行
-
-本分支通过 GitHub Actions 每天北京时间 03:17 检查上游最新的正式发行版和 `main` 分支。如果上游最新正式发行版尚未在本仓库发布，工作流会合并对应的上游标签，重新生成翻译与 Qt 资源并运行测试；通过后自动构建 Windows x86_64 与 arm64 安装包和压缩包，更新版本清单并发布到本仓库的 Releases。如果最新发行版已经发布但上游 `main` 分支还有未合并提交，工作流会自动尝试合并该分支、运行测试并推送 `main`。合并时仅自动处理翻译表、`.qm` 与 `resources.rcc` 等可重建的冲突；其他冲突会中止同步并保持 `main` 不变。Windows 版的应用内更新从本仓库的发行版读取，其他平台仍跟随上游。
+此分支的启用了 Qt Widgets 的实验性 GPU 渲染功能。自动按系统和硬件支持情况选择支持的渲染后端。为兼容 GPU 渲染移除了窗口透明材质选项。
 
 <table>
   <thead>
