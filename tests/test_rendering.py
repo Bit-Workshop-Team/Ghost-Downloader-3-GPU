@@ -90,3 +90,9 @@ def test_config_uses_platform_backends():
     assert cfg.renderBackend.defaultValue == "auto"
     assert cfg.renderBackend.restart is True
     assert cfg.renderBackend.validator.correct("unknown") == "auto"
+
+
+def test_market_pack_animation_frame_rate_export():
+    from app.platform.windows import setAnimationFrameRate
+
+    setAnimationFrameRate(60)
